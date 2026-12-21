@@ -104,7 +104,7 @@ const LOCKED_DECOR_IDS = new Set([
   'lg_border',
 ])
 
-const ROYAL_BG_GRADIENTS: Record<string, { type: 'gradient'; angle: number; stops: Array<{ offset: number; color: string }> }> = {
+const ROYAL_BG_GRADIENTS: Record<string, { type: string; angle: number; stops: Array<{ offset: number; color: string }>; [k: string]: unknown }> = {
   'tpl-bhagwat-katha': {
     type: 'gradient',
     angle: 90,
@@ -178,7 +178,7 @@ export function getOfflineTemplatesBundle(): Promise<OfflineTemplatesBundle> {
         Promise.all(
           Array.from({ length: count }, (_, i) => loadJson<Record<string, string>>(`offline-data/marathi-assets-${i}.json`)),
         ),
-        loadJson<Record<string, string>>('offline-data/marathi-assets-5.json').catch(() => ({})),
+        loadJson<Record<string, string>>('offline-data/marathi-assets-5.json').catch((): Record<string, string> => ({})),
       ])
       for (const chunk of chunks) Object.assign(assetsMap, chunk)
       Object.assign(assetsMap, thumbsOverride)

@@ -48,7 +48,8 @@ export function EasyMobileBar() {
     void editor.whenView(activePageId).then((view) => {
       if (cancelled) return
       const canvas = view.canvas
-      FabricObject.prototype.touchCornerSize = 44
+      ;(FabricObject.ownDefaults as Record<string, unknown>).touchCornerSize = 44
+      ;(FabricObject.prototype as unknown as { touchCornerSize?: number }).touchCornerSize = 44
 
       const syncTouchLock = () => {
         const hasSelection = Boolean(canvas.getActiveObject())
@@ -261,7 +262,7 @@ export function EasyMobileBar() {
 
   return (
     <>
-      {sel.count > 0 && (
+      {sel.objects.length > 0 && (
         <div className={styles.selBar} role="toolbar" aria-label="आकार बदला">
           <button type="button" className={styles.selBtn} onClick={() => handleScaleSelected(0.9)}>
             <Minus size={14} aria-hidden="true" />
