@@ -8,6 +8,7 @@ import { t } from '../strings'
 import ed from '../chrome/ed.module.css'
 import { CHART_KINDS, type ChartKind, chartSvg } from './charts'
 import { pageCentre } from './insertAt'
+import { SAPTAH_BADGES, SAPTAH_PHOTO_FRAMES, insertSaptahPhotoFrame } from './saptahFrames'
 import styles from './Drawers.module.css'
 
 interface ShapeCard {
@@ -25,7 +26,7 @@ const sv = (children: ReactNode): ReactNode => (
   </svg>
 )
 
-/** Shapes drawer: eight cards (basic and decorative), then the extra shapes. */
+/** Shapes & Frames drawer: authentic Maharashtra Saptah photo frames & ribbons first, then standard shapes. */
 export function ShapesDrawer({ close }: PanelProps) {
   const editor = useEditor()
   const shape = (kind: ShapeKind) => (): void => void editor.insert.shape(kind)
@@ -96,6 +97,48 @@ export function ShapesDrawer({ close }: PanelProps) {
 
   return (
     <>
+      <p className={ed.sectionTitle}>अस्सल सप्ताह फोटो फ्रेम्स</p>
+      <div className={styles.saptahGrid}>
+        {SAPTAH_PHOTO_FRAMES.map((fr) => (
+          <button
+            key={fr.id}
+            type="button"
+            className={styles.saptahCard}
+            data-testid={`saptah-frame-${fr.id}`}
+            onClick={() => {
+              void insertSaptahPhotoFrame(editor, fr)
+              close()
+            }}
+          >
+            <span className={styles.saptahPreviewDark}>
+              <img src={fr.src} alt="" className={styles.saptahImg} draggable={false} />
+            </span>
+            <span className={styles.saptahLabel}>{fr.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <p className={ed.sectionTitle}>सप्ताह सील, रिबन व प्लाक</p>
+      <div className={styles.saptahGrid}>
+        {SAPTAH_BADGES.map((badge) => (
+          <button
+            key={badge.id}
+            type="button"
+            className={styles.saptahCard}
+            data-testid={`saptah-badge-${badge.id}`}
+            onClick={() => {
+              void editor.insert.svgElement(badge.svg, badge.id, badge.name)
+              close()
+            }}
+          >
+            <span className={styles.saptahPreviewWarm}>
+              <img src={badge.previewSrc} alt="" className={styles.saptahImg} draggable={false} />
+            </span>
+            <span className={styles.saptahLabel}>{badge.name}</span>
+          </button>
+        ))}
+      </div>
+
       {group(t.drawers.basicShapes, basic)}
       {group(t.drawers.decorative, decorative)}
       {group(t.drawers.moreBasics, moreBasics)}

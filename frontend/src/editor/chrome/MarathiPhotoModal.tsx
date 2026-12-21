@@ -1,28 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Focus, Sparkles, Upload, X } from 'lucide-react'
-import { resolveBaseUrl } from '@/lib/api/offline'
+import { SAPTAH_PHOTO_FRAMES, type SaptahPhotoFrame } from '../drawers/saptahFrames'
 import styles from './MarathiPhotoModal.module.css'
 
-export interface MarathiFrameItem {
-  id: string
-  name: string
-  mask: 'circle' | 'rounded'
-  innerRatio: number
-  src: string
-}
-
-let framesPromise: Promise<MarathiFrameItem[]> | null = null
-
-export function loadMarathiFrames(): Promise<MarathiFrameItem[]> {
-  framesPromise ??= Promise.all(
-    [0, 1, 2, 3].map((i) =>
-      fetch(resolveBaseUrl(`offline-data/marathi-frame-${i}.json`))
-        .then((r) => (r.ok ? (r.json() as Promise<MarathiFrameItem>) : null))
-        .catch(() => null),
-    ),
-  ).then((list) => list.filter((x): x is MarathiFrameItem => Boolean(x)))
-  return framesPromise
-}
+export type MarathiFrameItem = SaptahPhotoFrame
 
 export interface MarathiPhotoModalResult {
   photoDataUrl: string
@@ -37,14 +18,11 @@ interface Props {
 }
 
 /**
- * Interactive Marathi Photo-in-Frame Studio Modal:
- * - Upload custom photo from gallery
- * - Drag photo left/right/up/down inside the frame
- * - Zoom & Brightness sliders + 1-tap Face-Center + Studio Golden Glow
- * - Live preview with transparent Marathi decorative frames
+ * Interactive Photo-in-Frame Crop / Drag / Zoom Studio Modal
+ * Uses the exact same authentic Maharashtra Saptah frames from the native Shapes & Frames panel.
  */
 export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onClose, onApply }: Props) {
-  const [frames, setFrames] = useState<MarathiFrameItem[]>([])
+  const frames = SAPTAH_PHOTO_FRAMES
   const [selectedFrameId, setSelectedFrameId] = useState<string | null>(initialFrameId)
   const [photoSrc, setPhotoSrc] = useState<string>(initialPhotoSrc)
   const [zoom, setZoom] = useState<number>(1.15)
@@ -64,10 +42,6 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     origY: 0,
   })
   const [imgTick, setImgTick] = useState(0)
-
-  useEffect(() => {
-    void loadMarathiFrames().then(setFrames)
-  }, [])
 
   const activeFrame = frames.find((f) => f.id === selectedFrameId) ?? null
 
@@ -112,17 +86,16 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     ctx.beginPath()
     if (activeFrame?.mask === 'rounded') {
       const w = size * 0.56
-      const h = size * 0.64
+      const h = size * 0.68
       const x = (size - w) / 2
-      const y = size * 0.22
-      ctx.roundRect(x, y, w, h, w * 0.14)
+      const y = size * 0.19
+      ctx.roundRect(x, y, w, h, w * 0.16)
     } else {
       ctx.arc(cx, cy, clipR, 0, Math.PI * 2)
     }
     ctx.closePath()
     ctx.clip()
 
-    // Optional warm golden-saffron studio makeover backdrop
     if (studioGlow) {
       const grad = ctx.createRadialGradient(cx, cy * 0.85, clipR * 0.1, cx, cy, clipR * 1.1)
       grad.addColorStop(0, '#ffe484')
@@ -157,7 +130,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
         ctx.beginPath()
         ctx.arc(cx, cy, clipR, 0, Math.PI * 2)
         ctx.lineWidth = Math.max(4, size * 0.025)
-        ctx.strokeStyle = '#f5b942'
+        ctx.strokeStyle = '#d9a434'
         ctx.stroke()
       }
     }
@@ -218,8 +191,6 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     outCanvas.height = 512
     const ctx = outCanvas.getContext('2d')
     if (!ctx) return
-    // Export cropped photo (without frame overlay when swapping into separate frame layer,
-    // or clean circular portrait so frame layer sits crisply above it)
     renderToCanvas(ctx, 512, false)
     const photoDataUrl = outCanvas.toDataURL('image/png')
     onApply({ photoDataUrl, selectedFrame: activeFrame })
@@ -229,7 +200,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     <div className={styles.backdrop} onClick={onClose}>
       <div className={styles.modal} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className={styles.header}>
-          <h2 className={styles.title}>📷 फोटो व फ्रेम अ‍ॅडजस्ट करा</h2>
+          <h2 className={styles.title}>फोटो व फ्रेम अ‍ॅडजस्ट करा</h2>
           <button type="button" className={styles.closeBtn} aria-label="बंद करा" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
@@ -245,7 +216,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
           >
             <canvas ref={canvasRef} width={480} height={480} className={styles.previewCanvas} />
           </div>
-          <span className={styles.dragHint}>👆 फोटोवर बोट ठेवून इकडे-तिकडे / वर-खाली सरकवा</span>
+          <span className={styles.dragHint}>फोटोवर बोट किंवा माऊस ठेवून वर-खाली / इकडे-तिकडे सरकवा</span>
         </div>
 
         <input
@@ -258,11 +229,11 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
 
         <div className={styles.quickRow}>
           <button type="button" className={styles.quickBtn} onClick={() => fileInputRef.current?.click()}>
-            <Upload size={16} aria-hidden="true" />
+            <Upload size={15} aria-hidden="true" />
             <span>नवीन फोटो घ्या</span>
           </button>
           <button type="button" className={styles.quickBtn} onClick={handleAutoFaceCenter}>
-            <Focus size={16} aria-hidden="true" />
+            <Focus size={15} aria-hidden="true" />
             <span>चेहरा मध्यभागी</span>
           </button>
           <button
@@ -270,14 +241,14 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
             className={`${styles.quickBtn} ${studioGlow ? styles.quickBtnActive : ''}`}
             onClick={() => setStudioGlow((v) => !v)}
           >
-            <Sparkles size={16} aria-hidden="true" />
+            <Sparkles size={15} aria-hidden="true" />
             <span>स्टुडिओ लूक</span>
           </button>
         </div>
 
         <div className={styles.sliders}>
           <label className={styles.sliderRow}>
-            <span className={styles.sliderLabel}>🔍 झूम / क्रॉप</span>
+            <span className={styles.sliderLabel}>झूम / क्रॉप</span>
             <input
               type="range"
               min={0.8}
@@ -289,7 +260,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
             />
           </label>
           <label className={styles.sliderRow}>
-            <span className={styles.sliderLabel}>☀️ उजळपणा</span>
+            <span className={styles.sliderLabel}>उजळपणा</span>
             <input
               type="range"
               min={75}
@@ -302,7 +273,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
           </label>
         </div>
 
-        <p className={styles.sectionTitle}>🖼️ पारदर्शक मराठी फ्रेम निवडा:</p>
+        <p className={styles.sectionTitle}>अस्सल सप्ताह फ्रेम निवडा:</p>
         <div className={styles.frameGrid}>
           <button
             type="button"

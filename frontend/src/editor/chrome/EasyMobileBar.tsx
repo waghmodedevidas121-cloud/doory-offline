@@ -4,7 +4,6 @@ import {
   Check,
   Crop,
   Download,
-  Frame,
   HelpCircle,
   Image as ImageIcon,
   Minus,
@@ -21,9 +20,7 @@ import { asDory } from '../engine/objects/dory'
 import { applySlotClip } from '../engine/objects/masks'
 import { useOpenTool } from './ChromeContext'
 import {
-  loadMarathiFrames,
   MarathiPhotoModal,
-  type MarathiFrameItem,
   type MarathiPhotoModalResult,
 } from './MarathiPhotoModal'
 import styles from './EasyMobileBar.module.css'
@@ -52,9 +49,8 @@ interface PhotoModalTarget {
 }
 
 /**
- * Phase 1 Marathi Patrika Studio Assistant:
- * - Double-click / double-tap any photo or frame -> interactive Crop / Drag / Zoom / Studio Glow + Marathi Frames modal
- * - Dedicated Transparent Marathi Frames Gallery (1-click insert or swap)
+ * Marathi Patrika Studio Assistant:
+ * - Double-click / double-tap any photo or frame -> interactive Crop / Drag / Zoom / Studio Glow modal
  * - Smart Linked Frame <-> Image movement & scaling (Desktop + Mobile)
  * - Mobile touch-scroll & pinch-zoom lock + 1-tap Undo, Resize, Delete
  */
@@ -67,8 +63,6 @@ export function EasyMobileBar() {
 
   const [showGuidePill, setShowGuidePill] = useState(true)
   const [showHelpModal, setShowHelpModal] = useState(false)
-  const [showFramesModal, setShowFramesModal] = useState(false)
-  const [framesList, setFramesList] = useState<MarathiFrameItem[]>([])
   const [photoModal, setPhotoModal] = useState<PhotoModalTarget | null>(null)
 
   const selectedObj = sel.objects[0]
@@ -76,10 +70,6 @@ export function EasyMobileBar() {
   const isImageSelected = sel.kinds.length === 1 && sel.kinds[0] === 'image'
   const isTextSelected = sel.kinds.length === 1 && sel.kinds[0] === 'text'
   const isFrameSelected = selectedId.endsWith('_frame') || selectedId.endsWith('_halo')
-
-  useEffect(() => {
-    void loadMarathiFrames().then(setFramesList)
-  }, [])
 
   const openPhotoModalForObject = (target: FabricObject, allObjects: FabricObject[]) => {
     const id = asDory(target).id ?? ''
@@ -158,7 +148,6 @@ export function EasyMobileBar() {
         })
       }
 
-      // Smart Linked Frame <-> Image transform sync
       let snap: LinkedSnapshot | null = null
 
       const captureLink = (target?: FabricObject | null) => {
@@ -314,14 +303,13 @@ export function EasyMobileBar() {
       }
       imgObj.setCoords()
 
-      // If user picked one of our transparent Marathi decorative frames, place/swap it right on top!
       if (selectedFrame) {
         const oldFrame = photoModal.frameId
           ? canvas.getObjects().find((o) => asDory(o).id === photoModal.frameId)
           : null
         const deco = await FabricImage.fromURL(selectedFrame.src, { crossOrigin: 'anonymous' })
-        const desiredOuter = Math.max(targetW, targetH) / (selectedFrame.innerRatio || 0.58)
-        const scale = desiredOuter / (deco.width || 280)
+        const desiredOuter = Math.max(targetW, targetH) / (selectedFrame.innerRatio || 0.68)
+        const scale = desiredOuter / (deco.width || 512)
         deco.set({
           originX: 'center',
           originY: 'center',
@@ -343,85 +331,9 @@ export function EasyMobileBar() {
       }
 
       canvas.requestRenderAll()
-      editor.commit(activePageId, { label: 'फोटो व मराठी फ्रेम अपडेट केली' })
+      editor.commit(activePageId, { label: 'फोटो व सप्ताह फ्रेम अपडेट केली' })
     }
     setPhotoModal(null)
-  }
-
-  const handleInsertMarathiFrame = async (frame: MarathiFrameItem) => {
-    if (!activePageId) return
-    const view = await editor.whenView(activePageId)
-    const canvas = view.canvas
-    const pageW = canvas.getWidth() / (canvas.getZoom() || 1)
-    const pageH = canvas.getHeight() / (canvas.getZoom() || 1)
-    const cx = pageW / 2
-    const cy = pageH / 2
-    const uid = `mframe_${Date.now()}`
-
-    // Create blank placeholder portrait + ornate frame pair
-    const blankCanvas = document.createElement('canvas')
-    blankCanvas.width = 512
-    blankCanvas.height = 512
-    const bctx = blankCanvas.getContext('2d')
-    if (bctx) {
-      const grad = bctx.createRadialGradient(256, 220, 30, 256, 256, 256)
-      grad.addColorStop(0, '#5a1426')
-      grad.addColorStop(1, '#22060d')
-      bctx.fillStyle = grad
-      bctx.fillRect(0, 0, 512, 512)
-      bctx.fillStyle = '#ffe484'
-      bctx.font = 'bold 38px Mukta, sans-serif'
-      bctx.textAlign = 'center'
-      bctx.fillText('फोटो टाकण्यासाठी', 256, 240)
-      bctx.fillText('२ वेळा टच करा', 256, 292)
-    }
-    const blankUrl = blankCanvas.toDataURL('image/png')
-
-    const outerSize = 280
-    const innerSize = outerSize * (frame.innerRatio || 0.58)
-    const imgObj = await FabricImage.fromURL(blankUrl, { crossOrigin: 'anonymous' })
-    imgObj.set({
-      originX: 'center',
-      originY: 'center',
-      left: cx,
-      top: cy,
-      scaleX: innerSize / 512,
-      scaleY: innerSize / 512,
-    })
-    asDory(imgObj).id = `${uid}_img`
-    asDory(imgObj).name = `${frame.name} फोटो`
-    asDory(imgObj).docSrc = blankUrl
-    asDory(imgObj).slot = {
-      cx,
-      cy,
-      width: innerSize,
-      height: innerSize,
-      angle: 0,
-      mask: frame.mask,
-      src: blankUrl,
-    }
-    applySlotClip(imgObj)
-
-    const deco = await FabricImage.fromURL(frame.src, { crossOrigin: 'anonymous' })
-    const scale = outerSize / (deco.width || 280)
-    deco.set({
-      originX: 'center',
-      originY: 'center',
-      left: cx,
-      top: cy,
-      scaleX: scale,
-      scaleY: scale,
-    })
-    asDory(deco).id = `${uid}_frame`
-    asDory(deco).name = frame.name
-    asDory(deco).docSrc = frame.src
-
-    canvas.add(imgObj)
-    canvas.add(deco)
-    canvas.setActiveObject(deco)
-    canvas.requestRenderAll()
-    editor.commit(activePageId, { label: `${frame.name} जोडली` })
-    setShowFramesModal(false)
   }
 
   const handleScaleSelected = (factor: number) => {
@@ -498,7 +410,7 @@ export function EasyMobileBar() {
     if (pairedId) {
       editor.arrange.selectLayer(pairedId, false)
     } else {
-      setShowFramesModal(true)
+      toggle('shapes')
     }
   }
 
@@ -512,7 +424,6 @@ export function EasyMobileBar() {
 
   return (
     <>
-      {/* Smart Live Marathi Guide Pill + 1-Tap मराठी फ्रेम्स (Desktop & Mobile) */}
       {showGuidePill ? (
         <div className={styles.guidePill} role="status" aria-live="polite">
           <span className={styles.guideText}>{liveHint}</span>
@@ -522,10 +433,6 @@ export function EasyMobileBar() {
               <span>क्रॉप / फोटो</span>
             </button>
           )}
-          <button type="button" className={styles.guideFramesBtn} onClick={() => setShowFramesModal(true)}>
-            <Frame size={13} aria-hidden="true" />
-            <span>मराठी फ्रेम्स</span>
-          </button>
           <button type="button" className={styles.guideHelpBtn} onClick={() => setShowHelpModal(true)}>
             <HelpCircle size={13} aria-hidden="true" />
             <span>मदत</span>
@@ -541,10 +448,6 @@ export function EasyMobileBar() {
         </div>
       ) : (
         <div className={styles.fabStack}>
-          <button type="button" className={styles.helpFab} onClick={() => setShowFramesModal(true)}>
-            <Frame size={14} aria-hidden="true" />
-            <span>मराठी फ्रेम्स</span>
-          </button>
           <button type="button" className={styles.helpFab} onClick={() => setShowHelpModal(true)}>
             <HelpCircle size={14} aria-hidden="true" />
             <span>मदत</span>
@@ -552,7 +455,6 @@ export function EasyMobileBar() {
         </div>
       )}
 
-      {/* Interactive Photo-in-Frame Studio Modal */}
       {photoModal && (
         <MarathiPhotoModal
           initialPhotoSrc={photoModal.initialSrc}
@@ -564,44 +466,6 @@ export function EasyMobileBar() {
         />
       )}
 
-      {/* Transparent Marathi Decorative Frames Gallery Modal */}
-      {showFramesModal && (
-        <div className={styles.helpBackdrop} onClick={() => setShowFramesModal(false)}>
-          <div className={styles.helpCard} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <div className={styles.helpHeader}>
-              <h2 className={styles.helpTitle}>🖼️ पारदर्शक मराठी फ्रेम्स</h2>
-              <button
-                type="button"
-                className={styles.guideCloseBtn}
-                aria-label="बंद करा"
-                onClick={() => setShowFramesModal(false)}
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
-            </div>
-            <div className={styles.framesGalleryGrid}>
-              {framesList.map((fr) => (
-                <button
-                  key={fr.id}
-                  type="button"
-                  className={styles.frameGalleryCard}
-                  onClick={() => {
-                    void handleInsertMarathiFrame(fr)
-                  }}
-                >
-                  <img src={fr.src} alt={fr.name} className={styles.frameGalleryImg} />
-                  <span>{fr.name}</span>
-                </button>
-              ))}
-            </div>
-            <button type="button" className={styles.helpDoneBtn} onClick={() => setShowFramesModal(false)}>
-              बंद करा
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 4-Step Visual Marathi Quick Guide Modal */}
       {showHelpModal && (
         <div className={styles.helpBackdrop} onClick={() => setShowHelpModal(false)}>
           <div className={styles.helpCard} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -628,7 +492,7 @@ export function EasyMobileBar() {
                 <span className={styles.helpNum}>२</span>
                 <div>
                   <div className={styles.helpStepTitle}>फोटो बदला, क्रॉप व ड्रॅग करा</div>
-                  <div className={styles.helpStepDesc}>कोणत्याही फोटो किंवा फ्रेमवर <b>२ वेळा टच</b> करा — नवीन फोटो घ्या, बोटाने वर-खाली सरकवा, झूम करा आणि मराठी फ्रेम निवडा.</div>
+                  <div className={styles.helpStepDesc}>कोणत्याही फोटो किंवा फ्रेमवर <b>२ वेळा टच</b> करा — नवीन फोटो घ्या, बोटाने वर-खाली सरकवा, झूम करा आणि अस्सल सप्ताह फ्रेम निवडा.</div>
                 </div>
               </li>
               <li className={styles.helpStep}>
@@ -653,7 +517,6 @@ export function EasyMobileBar() {
         </div>
       )}
 
-      {/* Mobile Floating Selection Controls */}
       {sel.objects.length > 0 && (
         <div className={styles.selBar} role="toolbar" aria-label="आकार बदला">
           {(isImageSelected || isFrameSelected) && (
@@ -681,7 +544,6 @@ export function EasyMobileBar() {
         </div>
       )}
 
-      {/* Easy Mobile Bottom Bar */}
       <nav className={styles.bar} aria-label="सोपे मोबाईल टूल्स">
         <button type="button" className={styles.btn} onClick={handlePhotoAction}>
           <ImageIcon size={20} aria-hidden="true" />
@@ -699,7 +561,7 @@ export function EasyMobileBar() {
               ? selectedId.endsWith('_img')
                 ? 'फ्रेम निवडा'
                 : 'फोटो निवडा'
-              : 'मराठी फ्रेम्स'}
+              : 'आकार व फ्रेम'}
           </span>
         </button>
 
