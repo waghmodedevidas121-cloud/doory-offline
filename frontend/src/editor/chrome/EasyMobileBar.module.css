@@ -1,14 +1,64 @@
-.bar {
+.bar,
+.selBar {
   display: none;
 }
 
 @media (max-width: 767px) {
+  :global(.upper-canvas) {
+    touch-action: none !important;
+  }
+
+  .selBar {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    z-index: calc(var(--z-drawer, 200) + 11);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 999px;
+    background: rgba(24, 8, 13, 0.94);
+    border: 1.5px solid rgba(255, 228, 132, 0.45);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px);
+  }
+
+  .selBtn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff6e5;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: 'Mukta', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .selBtn:active {
+    transform: scale(0.95);
+  }
+
+  .selDone {
+    background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+    border-color: transparent;
+    color: #ffffff;
+  }
+
   .bar {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 60;
+    z-index: calc(var(--z-drawer, 200) + 10);
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 4px;

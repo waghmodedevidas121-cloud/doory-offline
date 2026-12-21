@@ -88,10 +88,50 @@ interface OfflineTemplatesBundle {
         id: string
         name?: string
         background: { type: string; src?: string; [k: string]: unknown }
-        objects: Array<{ src?: string; slot?: { src?: string; [k: string]: unknown }; [k: string]: unknown }>
+        objects: Array<{ id?: string; src?: string; slot?: { src?: string; [k: string]: unknown }; [k: string]: unknown }>
       }>
     }
   }>
+}
+
+const LOCKED_DECOR_IDS = new Set([
+  'veil_top',
+  'veil_mid',
+  'veil_bot',
+  'gold_border',
+  'bh_border',
+  'sh_border',
+  'lg_border',
+])
+
+const ROYAL_BG_GRADIENTS: Record<string, { type: 'gradient'; angle: number; stops: Array<{ offset: number; color: string }> }> = {
+  'tpl-bhagwat-katha': {
+    type: 'gradient',
+    angle: 90,
+    stops: [
+      { offset: 0, color: '#4A050D' },
+      { offset: 0.5, color: '#7D0C17' },
+      { offset: 1, color: '#380308' },
+    ],
+  },
+  'tpl-shiv-mahapuran': {
+    type: 'gradient',
+    angle: 90,
+    stops: [
+      { offset: 0, color: '#09182E' },
+      { offset: 0.5, color: '#16335B' },
+      { offset: 1, color: '#091526' },
+    ],
+  },
+  'tpl-lagnapatrika': {
+    type: 'gradient',
+    angle: 90,
+    stops: [
+      { offset: 0, color: '#4E050F' },
+      { offset: 0.5, color: '#7A0B18' },
+      { offset: 1, color: '#3D030A' },
+    ],
+  },
 }
 
 export function resolveBaseUrl(relPath: string): string {
@@ -134,37 +174,58 @@ export function getOfflineTemplatesBundle(): Promise<OfflineTemplatesBundle> {
     const assetsMap: Record<string, string> = {}
     const count = bundle.assetChunks ?? 0
     if (count > 0) {
-      const chunks = await Promise.all(
-        Array.from({ length: count }, (_, i) => loadJson<Record<string, string>>(`offline-data/marathi-assets-${i}.json`)),
-      )
+      const [chunks, thumbsOverride] = await Promise.all([
+        Promise.all(
+          Array.from({ length: count }, (_, i) => loadJson<Record<string, string>>(`offline-data/marathi-assets-${i}.json`)),
+        ),
+        loadJson<Record<string, string>>('offline-data/marathi-assets-5.json').catch(() => ({})),
+      ])
       for (const chunk of chunks) Object.assign(assetsMap, chunk)
+      Object.assign(assetsMap, thumbsOverride)
     }
     const resolveAsset = (val: string): string =>
       val.startsWith('@asset:') ? (assetsMap[val.slice(7)] ?? val) : resolveBaseUrl(val)
     return {
       ...bundle,
-      templates: bundle.templates.map((tpl) => ({
-        ...tpl,
-        thumbnail: resolveAsset(tpl.thumbnail),
-        thumbnail_url: resolveAsset(tpl.thumbnail),
-        document: {
-          ...tpl.document,
-          pages: tpl.document.pages.map((pg) => ({
-            ...pg,
-            background: pg.background.type === 'image' && typeof pg.background.src === 'string'
-              ? { ...pg.background, src: resolveAsset(pg.background.src) }
-              : pg.background,
-            objects: pg.objects.map((o) => {
-              const next = { ...o }
-              if (typeof next.src === 'string') next.src = resolveAsset(next.src)
-              if (next.slot && typeof next.slot.src === 'string') {
-                next.slot = { ...next.slot, src: resolveAsset(next.slot.src) }
-              }
-              return next
-            }),
-          })),
-        },
-      })),
+      templates: bundle.templates.map((tpl) => {
+        const royalBg = ROYAL_BG_GRADIENTS[tpl.id]
+        return {
+          ...tpl,
+          thumbnail: resolveAsset(tpl.thumbnail),
+          thumbnail_url: resolveAsset(tpl.thumbnail),
+          document: {
+            ...tpl.document,
+            pages: tpl.document.pages.map((pg) => ({
+              ...pg,
+              background: royalBg
+                ? royalBg
+                : pg.background.type === 'image' && typeof pg.background.src === 'string'
+                  ? { ...pg.background, src: resolveAsset(pg.background.src) }
+                  : pg.background,
+              objects: pg.objects.map((o) => {
+                const next = { ...o }
+                if (typeof next.src === 'string') next.src = resolveAsset(next.src)
+                if (next.slot && typeof next.slot.src === 'string') {
+                  next.slot = { ...next.slot, src: resolveAsset(next.slot.src) }
+                }
+                if (typeof next.id === 'string' && LOCKED_DECOR_IDS.has(next.id)) {
+                  next.locked = true
+                }
+                if (tpl.id === 'tpl-saptah-mahagaon') {
+                  if (next.id === 'year_bg') {
+                    next.left = 944
+                    next.top = 124
+                  } else if (next.id === 'year_txt') {
+                    next.left = 944
+                    next.top = 138
+                  }
+                }
+                return next
+              }),
+            })),
+          },
+        }
+      }),
     }
   })
   return templatesCache

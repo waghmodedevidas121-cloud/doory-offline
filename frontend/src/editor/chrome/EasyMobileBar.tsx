@@ -1,23 +1,176 @@
-import { Download, Image as ImageIcon, Layers, RefreshCw, Type } from 'lucide-react'
+import { useEffect } from 'react'
+import { FabricObject } from 'fabric'
+import { Check, Download, Image as ImageIcon, Layers, Minus, Plus, RefreshCw, Type } from 'lucide-react'
+import type { SlotSpec } from '@/types/document'
 import { useEditor, useEditorState, useSelection } from '../context'
+import { asDory } from '../engine/objects/dory'
+import { applySlotClip } from '../engine/objects/masks'
 import { useOpenTool } from './ChromeContext'
 import styles from './EasyMobileBar.module.css'
 
+interface LinkedSnapshot {
+  frame: FabricObject
+  img: FabricObject
+  fLeft: number
+  fTop: number
+  fScaleX: number
+  fScaleY: number
+  iLeft: number
+  iTop: number
+  iScaleX: number
+  iScaleY: number
+  slot: SlotSpec | null
+  dirty: boolean
+}
+
 /**
- * Easy Mobile Marathi Bar (< 768px only; hidden on Desktop).
- * Large, high-contrast Marathi buttons designed for effortless phone editing.
+ * Easy Mobile Marathi Bar (< 768px UI) + Smart Linked Frame <-> Image Sync (Desktop & Mobile).
+ * - Moving/scaling a *_frame or *_halo automatically moves/scales its paired *_img + circular clipPath.
+ * - Selecting *_img directly still allows independent pan/zoom/replace inside the frame.
+ * - Locks mobile canvas touch-scrolling & pinch-zoom while an object is selected so scaling stays steady.
  */
 export function EasyMobileBar() {
   const editor = useEditor()
   const sel = useSelection()
   const { toggle } = useOpenTool()
+  const activePageId = useEditorState((s) => s.activePageId)
   const pageObjects = useEditorState((s) => s.doc.pages.find((p) => p.id === s.activePageId)?.objects ?? [])
 
   const selectedObj = sel.objects[0]
   const selectedId = typeof selectedObj?.id === 'string' ? selectedObj.id : ''
   const isImageSelected = sel.kinds.length === 1 && sel.kinds[0] === 'image'
 
-  // Find paired Frame <-> Image layer (e.g. kirtan_l1_img <-> kirtan_l1_frame or hero_1_halo)
+  useEffect(() => {
+    if (!activePageId) return
+    let cancelled = false
+    const cleanups: Array<() => void> = []
+
+    void editor.whenView(activePageId).then((view) => {
+      if (cancelled) return
+      const canvas = view.canvas
+      FabricObject.prototype.touchCornerSize = 44
+
+      const syncTouchLock = () => {
+        const hasSelection = Boolean(canvas.getActiveObject())
+        canvas.allowTouchScrolling = !hasSelection
+        if (canvas.upperCanvasEl) {
+          canvas.upperCanvasEl.style.touchAction = hasSelection ? 'none' : ''
+        }
+      }
+      syncTouchLock()
+
+      // Prevent 2-finger workspace pinch-zoom while an object is actively selected on touch devices.
+      const upperEl = canvas.upperCanvasEl
+      const activePointers = new Set<number>()
+      const onPointerDown = (e: PointerEvent) => {
+        activePointers.add(e.pointerId)
+        if (activePointers.size >= 2 && canvas.getActiveObject()) {
+          e.stopPropagation()
+        }
+      }
+      const onPointerEnd = (e: PointerEvent) => {
+        activePointers.delete(e.pointerId)
+      }
+      if (upperEl) {
+        upperEl.addEventListener('pointerdown', onPointerDown)
+        upperEl.addEventListener('pointerup', onPointerEnd)
+        upperEl.addEventListener('pointercancel', onPointerEnd)
+        cleanups.push(() => {
+          upperEl.removeEventListener('pointerdown', onPointerDown)
+          upperEl.removeEventListener('pointerup', onPointerEnd)
+          upperEl.removeEventListener('pointercancel', onPointerEnd)
+        })
+      }
+
+      // Smart Linked Frame <-> Image transform sync
+      let snap: LinkedSnapshot | null = null
+
+      const captureLink = (target?: FabricObject | null) => {
+        snap = null
+        if (!target) return
+        const id = asDory(target).id ?? ''
+        if (!id.endsWith('_frame') && !id.endsWith('_halo')) return
+        const base = id.replace(/_(frame|halo)$/, '')
+        const img = canvas.getObjects().find((o) => asDory(o).id === `${base}_img`)
+        if (!img) return
+        const curSlot = asDory(img).slot
+        snap = {
+          frame: target,
+          img,
+          fLeft: target.left ?? 0,
+          fTop: target.top ?? 0,
+          fScaleX: target.scaleX || 1,
+          fScaleY: target.scaleY || 1,
+          iLeft: img.left ?? 0,
+          iTop: img.top ?? 0,
+          iScaleX: img.scaleX || 1,
+          iScaleY: img.scaleY || 1,
+          slot: curSlot ? { ...curSlot } : null,
+          dirty: false,
+        }
+      }
+
+      const applyLink = (target?: FabricObject | null) => {
+        if (!snap || !target || target !== snap.frame) return
+        const dx = (target.left ?? 0) - snap.fLeft
+        const dy = (target.top ?? 0) - snap.fTop
+        const rx = (target.scaleX || 1) / (snap.fScaleX || 1)
+        const ry = (target.scaleY || 1) / (snap.fScaleY || 1)
+
+        const { img } = snap
+        img.set({
+          left: snap.iLeft + dx,
+          top: snap.iTop + dy,
+          scaleX: snap.iScaleX * rx,
+          scaleY: snap.iScaleY * ry,
+        })
+        if (snap.slot) {
+          asDory(img).slot = {
+            ...snap.slot,
+            cx: snap.slot.cx + dx,
+            cy: snap.slot.cy + dy,
+            width: snap.slot.width * rx,
+            height: snap.slot.height * ry,
+          }
+          applySlotClip(img)
+        }
+        img.setCoords()
+        snap.dirty = true
+        canvas.requestRenderAll()
+      }
+
+      const offs: Array<() => void> = [
+        canvas.on('selection:created', syncTouchLock),
+        canvas.on('selection:updated', syncTouchLock),
+        canvas.on('selection:cleared', syncTouchLock),
+        canvas.on('before:transform', (opt) => {
+          captureLink(opt.transform?.target)
+        }),
+        canvas.on('object:moving', (opt) => {
+          applyLink(opt.target)
+        }),
+        canvas.on('object:scaling', (opt) => {
+          applyLink(opt.target)
+        }),
+        canvas.on('mouse:up', () => {
+          if (snap?.dirty) {
+            snap = null
+            editor.commit(activePageId, { label: 'फ्रेम आणि फोटो हलवले' })
+          } else {
+            snap = null
+          }
+        }),
+      ]
+      cleanups.push(...offs)
+    })
+
+    return () => {
+      cancelled = true
+      for (const fn of cleanups) fn()
+    }
+  }, [editor, activePageId])
+
+  // Find paired Frame <-> Image layer (e.g. kirtan_1_img <-> kirtan_1_frame or hero_1_halo)
   const pairedId = (() => {
     if (!selectedId) return null
     if (selectedId.endsWith('_img')) {
@@ -32,6 +185,49 @@ export function EasyMobileBar() {
     }
     return null
   })()
+
+  const handleScaleSelected = (factor: number) => {
+    if (!activePageId) return
+    void editor.whenView(activePageId).then((view) => {
+      const target = view.canvas.getActiveObject()
+      if (!target) return
+      const nextScaleX = (target.scaleX || 1) * factor
+      const nextScaleY = (target.scaleY || 1) * factor
+      target.set({ scaleX: nextScaleX, scaleY: nextScaleY })
+      target.setCoords()
+
+      const id = asDory(target).id ?? ''
+      if (id.endsWith('_frame') || id.endsWith('_halo')) {
+        const base = id.replace(/_(frame|halo)$/, '')
+        const img = view.canvas.getObjects().find((o) => asDory(o).id === `${base}_img`)
+        if (img) {
+          img.set({
+            scaleX: (img.scaleX || 1) * factor,
+            scaleY: (img.scaleY || 1) * factor,
+          })
+          const curSlot = asDory(img).slot
+          if (curSlot) {
+            asDory(img).slot = {
+              ...curSlot,
+              width: curSlot.width * factor,
+              height: curSlot.height * factor,
+            }
+            applySlotClip(img)
+          }
+          img.setCoords()
+        }
+      }
+      view.canvas.requestRenderAll()
+      editor.commit(activePageId, { label: factor > 1 ? 'आकार मोठा केला' : 'आकार लहान केला' })
+    })
+  }
+
+  const handleDoneSelection = () => {
+    if (!activePageId) return
+    void editor.whenView(activePageId).then((view) => {
+      view.clearSelection()
+    })
+  }
 
   const handlePhotoAction = () => {
     if (isImageSelected) {
@@ -64,41 +260,60 @@ export function EasyMobileBar() {
   }
 
   return (
-    <nav className={styles.bar} aria-label="सोपे मोबाईल टूल्स">
-      <button type="button" className={styles.btn} onClick={handlePhotoAction}>
-        <ImageIcon size={20} aria-hidden="true" />
-        <span>{isImageSelected ? 'फोटो बदला' : 'फोटो'}</span>
-      </button>
+    <>
+      {sel.count > 0 && (
+        <div className={styles.selBar} role="toolbar" aria-label="आकार बदला">
+          <button type="button" className={styles.selBtn} onClick={() => handleScaleSelected(0.9)}>
+            <Minus size={14} aria-hidden="true" />
+            <span>लहान</span>
+          </button>
+          <button type="button" className={styles.selBtn} onClick={() => handleScaleSelected(1.1)}>
+            <Plus size={14} aria-hidden="true" />
+            <span>मोठे</span>
+          </button>
+          <button type="button" className={`${styles.selBtn} ${styles.selDone}`} onClick={handleDoneSelection}>
+            <Check size={14} aria-hidden="true" />
+            <span>झाले</span>
+          </button>
+        </div>
+      )}
 
-      <button
-        type="button"
-        className={`${styles.btn} ${pairedId ? styles.highlight : ''}`}
-        onClick={handleToggleFrameImage}
-      >
-        <RefreshCw size={20} aria-hidden="true" />
-        <span>
-          {pairedId
-            ? selectedId.endsWith('_img')
-              ? 'फ्रेम निवडा'
-              : 'फोटो निवडा'
-            : 'फ्रेम/फोटो'}
-        </span>
-      </button>
+      <nav className={styles.bar} aria-label="सोपे मोबाईल टूल्स">
+        <button type="button" className={styles.btn} onClick={handlePhotoAction}>
+          <ImageIcon size={20} aria-hidden="true" />
+          <span>{isImageSelected ? 'फोटो बदला' : 'फोटो'}</span>
+        </button>
 
-      <button type="button" className={styles.btn} onClick={handleTextAction}>
-        <Type size={20} aria-hidden="true" />
-        <span>मजकूर</span>
-      </button>
+        <button
+          type="button"
+          className={`${styles.btn} ${pairedId ? styles.highlight : ''}`}
+          onClick={handleToggleFrameImage}
+        >
+          <RefreshCw size={20} aria-hidden="true" />
+          <span>
+            {pairedId
+              ? selectedId.endsWith('_img')
+                ? 'फ्रेम निवडा'
+                : 'फोटो निवडा'
+              : 'फ्रेम/फोटो'}
+          </span>
+        </button>
 
-      <button type="button" className={styles.btn} onClick={handleLayersAction}>
-        <Layers size={20} aria-hidden="true" />
-        <span>लेयर्स</span>
-      </button>
+        <button type="button" className={styles.btn} onClick={handleTextAction}>
+          <Type size={20} aria-hidden="true" />
+          <span>मजकूर</span>
+        </button>
 
-      <button type="button" className={`${styles.btn} ${styles.primary}`} onClick={handleDownloadAction}>
-        <Download size={20} aria-hidden="true" />
-        <span>सेव्ह / PDF</span>
-      </button>
-    </nav>
+        <button type="button" className={styles.btn} onClick={handleLayersAction}>
+          <Layers size={20} aria-hidden="true" />
+          <span>लेयर्स</span>
+        </button>
+
+        <button type="button" className={`${styles.btn} ${styles.primary}`} onClick={handleDownloadAction}>
+          <Download size={20} aria-hidden="true" />
+          <span>सेव्ह / PDF</span>
+        </button>
+      </nav>
+    </>
   )
 }
