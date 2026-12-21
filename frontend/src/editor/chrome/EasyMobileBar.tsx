@@ -325,10 +325,10 @@ export function EasyMobileBar() {
   })()
 
   const liveHint = (() => {
-    if (sel.objects.length === 0) return '👆 फोटो किंवा नावावर २ वेळा टच करून बदला'
-    if (isTextSelected) return '✏️ नाव बदलण्यासाठी मजकुरावर २ वेळा टच करा'
-    if (isImageSelected || isFrameSelected) return '📷 क्रॉप/फोटो बदलण्यासाठी २ वेळा टच करा किंवा "क्रॉप" दाबा'
-    return '✋ बोटाने सरकवा किंवा लहान/मोठे करा'
+    if (sel.objects.length === 0) return 'फोटो किंवा नावावर २ वेळा क्लिक करून बदला'
+    if (isTextSelected) return 'मजकूर बदलण्यासाठी २ वेळा क्लिक करा'
+    if (isImageSelected || isFrameSelected) return 'फोटो क्रॉप किंवा फ्रेम बदला'
+    return 'सरकवून किंवा कोपऱ्यातून आकार बदला'
   })()
 
   const handleOpenPhotoModal = () => {
@@ -574,7 +574,7 @@ export function EasyMobileBar() {
           {(isImageSelected || isFrameSelected) && (
             <button type="button" className={styles.guideFramesBtn} onClick={handleOpenPhotoModal}>
               <Crop size={13} aria-hidden="true" />
-              <span>क्रॉप / फोटो</span>
+              <span>क्रॉप करा</span>
             </button>
           )}
           <button type="button" className={styles.guideHelpBtn} onClick={() => setShowHelpModal(true)}>
