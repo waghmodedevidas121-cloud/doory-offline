@@ -1,63 +1,64 @@
 /*
- * Doory design tokens — the lilac theme: a soft lavender page, ink-brown lines and pastel accents taken from the
- * Doory bunny.
- * Components must use these variables and never hard-code colours.
- * There is one light theme, with a high-contrast variant (the `data-contrast='more'` block at the end).
+ * Marathi Patrika Studio — Royal Ivory-Gold & Sindoor-Maroon design tokens (60-30-10 warm devotional balance).
+ * Replaces the default Doory lilac theme cleanly across the entire native UI (TopBar, ToolRail, Panels, Modals).
  */
 :root {
-  /* Brand — violet scale */
-  --violet-50: #f5f2ff;
-  --violet-100: #ece6ff;
-  --violet-200: #dcd2ff;
-  --violet-300: #c9bcff;
-  --violet-400: #a996f5;
-  --violet-500: #8b75ea;
-  --violet-600: #6a52d9;
-  --violet-700: #5b43c4;
-  --violet-800: #4a35a3;
-  --violet-900: #3a2b7d;
-  --violet-950: #221a4a;
+  /* Royal Maroon & Temple Gold scale */
+  --violet-50: #fdf4f4;
+  --violet-100: #fae6e7;
+  --violet-200: #f3cdd0;
+  --violet-300: #e5a3a9;
+  --violet-400: #c95863;
+  --violet-500: #a62633;
+  --violet-600: #8f111b;
+  --violet-700: #750d16;
+  --violet-800: #5c0911;
+  --violet-900: #46060c;
+  --violet-950: #2b0408;
 
-  /* Ink and pastels — the bunny's outline and colours, used for illustration and accents */
-  --ink: #2b1c17;
-  --paper: #fffdf8;
-  --pastel-lilac: #c9bcff;
-  --pastel-pink: #ffc9d3;
-  --pastel-blush: #ffa9b9;
+  /* Warm Ivory, Ink & Temple Gold accents */
+  --ink: #241512;
+  --paper: #fffdf9;
+  --gold-light: #ffe484;
+  --gold-main: #c89228;
+  --gold-deep: #9a640e;
+  --pastel-lilac: #f5dfb0;
+  --pastel-pink: #f8d4d7;
+  --pastel-blush: #f0b2b8;
   --pastel-butter: #ffe8a8;
-  --pastel-mint: #c4ecd9;
-  --pastel-sky: #cfe1ff;
+  --pastel-mint: #cdebd8;
+  --pastel-sky: #dbe6f5;
 
-  /* Semantic — light. The accent is the bunny's ink; selected and hovered things get a pale lilac wash, and violet is
-     kept for the canvas selection handles and as a drawn accent (--accent-lilac), never for whole surfaces. */
-  --color-brand: var(--ink);
-  --color-brand-hover: #4a3530;
-  --color-brand-active: #160e0b;
-  --color-brand-soft: #f1edff;
-  --color-brand-soft-hover: #e4ddff;
-  --color-on-brand: var(--paper);
-  --accent-lilac: #7a64e0;
+  /* Semantic — light (60% warm ivory-white, 30% maroon structure, 10% temple gold) */
+  --color-brand: #8f111b;
+  --color-brand-hover: #700c14;
+  --color-brand-active: #52060e;
+  --color-brand-soft: #fdf2f2;
+  --color-brand-soft-hover: #f9e2e4;
+  --color-on-brand: #fffdf8;
+  --accent-lilac: #c89228;
 
-  /* Call to action: ink pills with a lilac offset shadow */
-  --color-cta: var(--ink);
-  --color-cta-hover: #3f2b24;
-  --color-on-cta: var(--paper);
-  --color-cta-shadow: var(--violet-300);
+  /* Primary Call to Action: Royal Sindoor-Maroon pill with subtle gold shadow */
+  --color-cta: #8f111b;
+  --color-cta-hover: #6e0b13;
+  --color-on-cta: #fffdf8;
+  --color-cta-shadow: rgb(200 146 40 / 0.35);
 
-  --color-bg: #f9f7ff;
-  --color-bg-subtle: #f6f2f6;
-  --color-bg-muted: #f0e9ee;
+  --color-bg: #faf6f0;
+  --color-bg-subtle: #f6f0e8;
+  --color-bg-muted: #eee5d9;
   --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-canvas-workspace: #ebe7f5; /* area around the artboard in the editor */
-  --color-border: #ebe2e8;
-  --color-border-strong: #d9ccd5;
-  --color-checker: #d9ccd5; /* transparency checkerboards; high contrast leaves it, so colours preview the same */
-  --color-text: var(--ink);
-  --color-text-muted: #6f6170;
-  --color-text-subtle: #73667a;
-  --color-overlay: rgb(43 28 23 / 0.5);
-  /* The slideshow stage is black and its text white in every theme: it is a projected screen, not chrome. */
+  --color-surface-raised: #fffdf9;
+  --color-canvas-workspace: #ebe4da;
+  --color-border: #e5dacd;
+  --color-border-strong: #d3c2ae;
+  --color-checker: #d8cfc3;
+  --color-text: #241512;
+  --color-text-muted: #6c5951;
+  --color-text-subtle: #826e66;
+  --color-overlay: rgb(36 16 14 / 0.56);
+
+  /* Slideshow stage */
   --color-stage: #000000;
   --color-on-stage: #ffffff;
 
@@ -67,17 +68,17 @@
   --color-warning-soft: #fef3c7;
   --color-danger: #b91c1c;
   --color-danger-soft: #fee2e2;
-  --color-info: #1d4ed8;
-  --color-info-soft: #dbeafe;
+  --color-info: #9a640e;
+  --color-info-soft: #fef6e4;
 
-  --focus-ring: 0 0 0 3px rgb(122 100 224 / 0.35);
-  --selection-color: #6a52d9; /* canvas selection handles & guides */
-  --guide-color: #ec5f98;
+  --focus-ring: 0 0 0 3px rgb(200 146 40 / 0.36);
+  --selection-color: #8f111b;
+  --guide-color: #d97706;
 
-  /* Typography — native OS system fonts first for a clean desktop/mobile app feel */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Nunito Variable', 'Helvetica Neue', Arial, sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Fraunces Variable', Georgia, serif;
-  --font-hand: 'Caveat Variable', 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  /* Typography — crisp Devanagari + modern OS UI */
+  --font-sans: 'Mukta', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Noto Sans Devanagari', sans-serif;
+  --font-display: 'Rozha One', 'Mukta', -apple-system, BlinkMacSystemFont, Georgia, serif;
+  --font-hand: 'Tillana', 'Mukta', cursive;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
@@ -88,7 +89,7 @@
   --text-3xl: 2rem;
   --text-4xl: 2.75rem;
   --text-5xl: 3.75rem;
-  --leading-tight: 1.15;
+  --leading-tight: 1.18;
   --leading-normal: 1.5;
 
   /* Space (4px grid) */
@@ -105,16 +106,16 @@
   --space-24: 6rem;
 
   /* Shape & depth */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 11px;
+  --radius-lg: 15px;
   --radius-xl: 20px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 1px rgb(0 0 0 / 0.04);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.08), 0 2px 4px rgb(0 0 0 / 0.04);
-  --shadow-lg: 0 18px 40px rgb(0 0 0 / 0.14), 0 4px 10px rgb(0 0 0 / 0.06);
-  --shadow-artboard: 0 2px 6px rgb(0 0 0 / 0.1), 0 12px 32px rgb(0 0 0 / 0.1);
-  --shadow-card: 0 0 0 1px rgb(0 0 0 / 0.06), 0 2px 0 rgb(0 0 0 / 0.04), 0 20px 40px -16px rgb(0 0 0 / 0.18);
+  --shadow-sm: 0 1px 2px rgb(36 21 18 / 0.06), 0 1px 1px rgb(36 21 18 / 0.04);
+  --shadow-md: 0 4px 14px rgb(36 21 18 / 0.09), 0 2px 4px rgb(36 21 18 / 0.04);
+  --shadow-lg: 0 18px 40px rgb(36 21 18 / 0.16), 0 4px 10px rgb(36 21 18 / 0.06);
+  --shadow-artboard: 0 4px 10px rgb(36 21 18 / 0.1), 0 16px 36px rgb(36 21 18 / 0.12);
+  --shadow-card: 0 0 0 1px rgb(36 21 18 / 0.06), 0 2px 0 rgb(36 21 18 / 0.04), 0 20px 40px -16px rgb(36 21 18 / 0.18);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -124,8 +125,8 @@
 
   /* Layout */
   --editor-topbar-h: 56px;
-  --editor-rail-w: 72px;
-  --editor-panel-w: 340px;
+  --editor-rail-w: 76px;
+  --editor-panel-w: 344px;
   --editor-toolbar-h: 48px;
   --z-dropdown: 50;
   --z-sticky: 100;
@@ -136,37 +137,37 @@
   color-scheme: light dark;
 }
 
-/* Dark mode — neutral zinc/charcoal/black palette (no blue tint). Driven by data-theme="dark" (set from OS or user switch). */
+/* Dark mode — Warm Obsidian + Temple Gold */
 :root[data-theme='dark'] {
-  --ink: #f4f4f5;
-  --paper: #09090b;
+  --ink: #faf5ee;
+  --paper: #120e0d;
 
-  --color-brand: #f4f4f5;
-  --color-brand-hover: #e4e4e7;
-  --color-brand-active: #d4d4d8;
-  --color-brand-soft: #27272a;
-  --color-brand-soft-hover: #3f3f46;
-  --color-on-brand: #09090b;
-  --accent-lilac: #a996f5;
+  --color-brand: #f0be52;
+  --color-brand-hover: #ffd475;
+  --color-brand-active: #d9a434;
+  --color-brand-soft: #2c1d18;
+  --color-brand-soft-hover: #3d2821;
+  --color-on-brand: #1c0c09;
+  --accent-lilac: #f0be52;
 
-  --color-cta: #f4f4f5;
-  --color-cta-hover: #e4e4e7;
-  --color-on-cta: #09090b;
-  --color-cta-shadow: #3f3f46;
+  --color-cta: #b91c1c;
+  --color-cta-hover: #991b1b;
+  --color-on-cta: #fffdf8;
+  --color-cta-shadow: rgb(240 190 82 / 0.22);
 
-  --color-bg: #09090b;
-  --color-bg-subtle: #141417;
-  --color-bg-muted: #1f1f23;
-  --color-surface: #18181b;
-  --color-surface-raised: #202024;
-  --color-canvas-workspace: #111113;
-  --color-border: #27272a;
-  --color-border-strong: #3f3f46;
-  --color-checker: #3f3f46;
-  --color-text: #f4f4f5;
-  --color-text-muted: #a1a1aa;
-  --color-text-subtle: #8b8b94;
-  --color-overlay: rgb(0 0 0 / 0.72);
+  --color-bg: #120e0d;
+  --color-bg-subtle: #1a1413;
+  --color-bg-muted: #261d1b;
+  --color-surface: #1d1615;
+  --color-surface-raised: #251c1a;
+  --color-canvas-workspace: #110d0c;
+  --color-border: #332724;
+  --color-border-strong: #4a3934;
+  --color-checker: #3d302c;
+  --color-text: #faf5ee;
+  --color-text-muted: #b5a49a;
+  --color-text-subtle: #96847a;
+  --color-overlay: rgb(0 0 0 / 0.74);
 
   --color-success: #4ade80;
   --color-success-soft: #052e16;
@@ -174,40 +175,34 @@
   --color-warning-soft: #451a03;
   --color-danger: #f87171;
   --color-danger-soft: #450a0a;
-  --color-info: #d4d4d8;
-  --color-info-soft: #27272a;
+  --color-info: #f0be52;
+  --color-info-soft: #2c1d18;
 
-  --focus-ring: 0 0 0 3px rgb(244 244 245 / 0.25);
-  --selection-color: #a996f5;
-  --guide-color: #f472b6;
+  --focus-ring: 0 0 0 3px rgb(240 190 82 / 0.3);
+  --selection-color: #f0be52;
+  --guide-color: #f59e0b;
 
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 1px rgb(0 0 0 / 0.25);
-  --shadow-md: 0 6px 16px rgb(0 0 0 / 0.45), 0 2px 4px rgb(0 0 0 / 0.3);
-  --shadow-lg: 0 20px 44px rgb(0 0 0 / 0.6), 0 4px 12px rgb(0 0 0 / 0.4);
-  --shadow-artboard: 0 2px 8px rgb(0 0 0 / 0.5), 0 14px 36px rgb(0 0 0 / 0.55);
-  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 36px -12px rgb(0 0 0 / 0.7);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.38), 0 1px 1px rgb(0 0 0 / 0.25);
+  --shadow-md: 0 6px 16px rgb(0 0 0 / 0.48), 0 2px 4px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 20px 44px rgb(0 0 0 / 0.62), 0 4px 12px rgb(0 0 0 / 0.4);
+  --shadow-artboard: 0 2px 8px rgb(0 0 0 / 0.52), 0 14px 36px rgb(0 0 0 / 0.58);
+  --shadow-card: 0 0 0 1px rgb(255 240 210 / 0.08), 0 16px 36px -12px rgb(0 0 0 / 0.72);
 }
 
-/*
- * High contrast: the same light theme with darker text, lines and focus rings. Set on <html> by src/lib/contrast.ts.
- * Colours only, and never the page, workspace or stage backgrounds, so presenting and exports look the same.
- */
 :root[data-contrast='more'] {
-  --color-text-muted: #3f3340; /* at least 9:1 on every surface, the workspace and the lilac washes */
-  --color-text-subtle: #4a3d4b; /* at least 7.8:1 */
-  /* Mid-tones: tracks and meters pair them with ink fills, so they keep 3:1 against ink as well as the surfaces. */
-  --color-border: #837585; /* at least 3.3:1 on every surface, 3.7:1 against ink */
-  --color-border-strong: #7a6c7b; /* at least 3.7:1 on every surface, 3.3:1 against ink */
-  --accent-lilac: var(--violet-800);
-  --selection-color: var(--violet-800); /* 7.4:1 on the workspace */
-  --guide-color: #86198f; /* fuchsia-800, 6.8:1 on the workspace, and told apart from the violet selection */
+  --color-text-muted: #3d2c26;
+  --color-text-subtle: #4a3730;
+  --color-border: #877368;
+  --color-border-strong: #756156;
+  --accent-lilac: #750d16;
+  --selection-color: #750d16;
+  --guide-color: #9a3412;
   --color-success: #166534;
   --color-warning: #92400e;
   --color-danger: #991b1b;
-  --color-info: #1e40af;
-  /* One shadow, so the `inset var(--focus-ring)` rings keep working. */
-  --focus-ring: 0 0 0 3px var(--violet-800);
-  --shadow-artboard: 0 0 0 1px var(--color-border-strong), 0 2px 6px rgb(60 40 110 / 0.12);
+  --color-info: #750d16;
+  --focus-ring: 0 0 0 3px #750d16;
+  --shadow-artboard: 0 0 0 1px var(--color-border-strong), 0 2px 6px rgb(80 20 20 / 0.14);
 }
 
 @media (prefers-reduced-motion: reduce) {

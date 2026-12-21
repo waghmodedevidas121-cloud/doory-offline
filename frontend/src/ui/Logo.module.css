@@ -2,7 +2,7 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: calc(var(--logo-h) * 0.22);
+  gap: calc(var(--logo-h) * 0.28);
   height: var(--logo-h);
   color: inherit;
 }
@@ -10,21 +10,23 @@
 .mark {
   width: var(--logo-h);
   height: var(--logo-h);
-  transform: rotate(-8deg);
-  transition: transform var(--duration-slow) var(--ease-out);
+  flex: none;
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgb(127 18 29 / 0.25);
+  transition: transform var(--duration-base) var(--ease-out);
 }
 
 a:hover > .logo .mark,
 a:focus-visible > .logo .mark {
-  transform: rotate(4deg) scale(1.06);
+  transform: scale(1.05);
 }
 
 .word {
-  font-family: var(--font-display);
-  font-size: calc(var(--logo-h) * 0.8);
-  font-style: italic;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: calc(var(--logo-h) * 0.62);
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
+  color: var(--color-brand);
   white-space: nowrap;
 }
