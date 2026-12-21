@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FabricImage, FabricObject } from 'fabric'
+import { FabricImage, FabricObject, Point } from 'fabric'
 import {
   Check,
   Crop,
@@ -18,6 +18,12 @@ import type { SlotSpec } from '@/types/document'
 import { useEditor, useEditorState, useSelection } from '../context'
 import { asDory } from '../engine/objects/dory'
 import { applySlotClip } from '../engine/objects/masks'
+import { coverSlotTransform } from '../engine/objects/slot'
+import {
+  findSaptahFrameById,
+  fitImageIntoFrameHole,
+  svgToPngDataUrl,
+} from '../drawers/saptahFrames'
 import { useOpenTool } from './ChromeContext'
 import {
   MarathiPhotoModal,
@@ -26,16 +32,22 @@ import {
 import styles from './EasyMobileBar.module.css'
 
 interface LinkedSnapshot {
-  frame: FabricObject
-  img: FabricObject
-  fLeft: number
-  fTop: number
-  fScaleX: number
-  fScaleY: number
-  iLeft: number
-  iTop: number
-  iScaleX: number
-  iScaleY: number
+  leader: FabricObject
+  partner: FabricObject
+  partnerIsImg: boolean
+  lCenter: Point
+  lScaleX: number
+  lScaleY: number
+  lAngle: number
+  /** Partner center relative to leader center in leader's unrotated frame. */
+  relX: number
+  relY: number
+  pScaleX: number
+  pScaleY: number
+  pAngle: number
+  /** Slot center relative to leader center in leader's unrotated frame. */
+  slotRelX: number
+  slotRelY: number
   slot: SlotSpec | null
   dirty: boolean
 }
@@ -48,10 +60,17 @@ interface PhotoModalTarget {
   initialFrameId: string | null
 }
 
+function rotateVec(x: number, y: number, deg: number): { x: number; y: number } {
+  const rad = (deg * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  return { x: x * cos - y * sin, y: x * sin + y * cos }
+}
+
 /**
  * Marathi Patrika Studio Assistant:
- * - Double-click / double-tap any photo or frame -> interactive Crop / Drag / Zoom / Studio Glow modal
- * - Smart Linked Frame <-> Image movement & scaling (Desktop + Mobile)
+ * - Double-click / double-tap any photo or frame -> interactive Crop / Drag / Zoom / Studio Glow + 12 Authentic Saptah Frames
+ * - Bi-directional center-locked Frame <-> Image movement, scaling & rotation (zero drift on corner resize!)
  * - Mobile touch-scroll & pinch-zoom lock + 1-tap Undo, Resize, Delete
  */
 export function EasyMobileBar() {
@@ -91,18 +110,24 @@ export function EasyMobileBar() {
       const foundImg = allObjects.find((o) => asDory(o).id === `${baseId}_img`)
       if (foundImg instanceof FabricImage) imgObj = foundImg
     } else if (target instanceof FabricImage) {
+      // Ignore decorative badges/ribbons that aren't photos
+      const elemId = asDory(target).elementId ?? ''
+      if (elemId.startsWith('saptah_') && !findSaptahFrameById(elemId)) return
       imgObj = target
       baseId = id || `photo_${Date.now()}`
     }
 
     if (!imgObj) return
     const currentSrc = asDory(imgObj).docSrc || imgObj.getSrc() || ''
+    const existingFrameElemId = frameObj ? asDory(frameObj).elementId ?? null : null
+    const matchedFrameId = findSaptahFrameById(existingFrameElemId)?.id ?? null
+
     setPhotoModal({
       imgId: asDory(imgObj).id ?? '',
       frameId: frameObj ? (asDory(frameObj).id ?? null) : null,
       baseId,
       initialSrc: currentSrc,
-      initialFrameId: null,
+      initialFrameId: matchedFrameId,
     })
   }
 
@@ -148,58 +173,96 @@ export function EasyMobileBar() {
         })
       }
 
+      // Bi-directional center-locked Frame <-> Image transform sync (Move + Scale + Rotate)
       let snap: LinkedSnapshot | null = null
 
       const captureLink = (target?: FabricObject | null) => {
         snap = null
         if (!target) return
         const id = asDory(target).id ?? ''
-        if (!id.endsWith('_frame') && !id.endsWith('_halo')) return
-        const base = id.replace(/_(frame|halo)$/, '')
-        const img = canvas.getObjects().find((o) => asDory(o).id === `${base}_img`)
-        if (!img) return
-        const curSlot = asDory(img).slot
+        const objs = canvas.getObjects()
+        let partner: FabricObject | undefined
+        let partnerIsImg = false
+
+        if (id.endsWith('_frame') || id.endsWith('_halo')) {
+          const base = id.replace(/_(frame|halo)$/, '')
+          partner = objs.find((o) => asDory(o).id === `${base}_img`)
+          partnerIsImg = true
+        } else if (id.endsWith('_img')) {
+          const base = id.slice(0, -4)
+          partner = objs.find((o) => {
+            const oid = asDory(o).id ?? ''
+            return oid === `${base}_frame` || oid === `${base}_halo`
+          })
+          partnerIsImg = false
+        }
+
+        if (!partner) return
+        const lCenter = target.getCenterPoint()
+        const pCenter = partner.getCenterPoint()
+        const lAngle = target.angle || 0
+        const rel = rotateVec(pCenter.x - lCenter.x, pCenter.y - lCenter.y, -lAngle)
+
+        const imgObj = partnerIsImg ? partner : target
+        const curSlot = asDory(imgObj).slot
+        const slotRel = curSlot
+          ? rotateVec(curSlot.cx - lCenter.x, curSlot.cy - lCenter.y, -lAngle)
+          : { x: 0, y: 0 }
+
         snap = {
-          frame: target,
-          img,
-          fLeft: target.left ?? 0,
-          fTop: target.top ?? 0,
-          fScaleX: target.scaleX || 1,
-          fScaleY: target.scaleY || 1,
-          iLeft: img.left ?? 0,
-          iTop: img.top ?? 0,
-          iScaleX: img.scaleX || 1,
-          iScaleY: img.scaleY || 1,
+          leader: target,
+          partner,
+          partnerIsImg,
+          lCenter,
+          lScaleX: target.scaleX || 1,
+          lScaleY: target.scaleY || 1,
+          lAngle,
+          relX: rel.x,
+          relY: rel.y,
+          pScaleX: partner.scaleX || 1,
+          pScaleY: partner.scaleY || 1,
+          pAngle: partner.angle || 0,
+          slotRelX: slotRel.x,
+          slotRelY: slotRel.y,
           slot: curSlot ? { ...curSlot } : null,
           dirty: false,
         }
       }
 
       const applyLink = (target?: FabricObject | null) => {
-        if (!snap || !target || target !== snap.frame) return
-        const dx = (target.left ?? 0) - snap.fLeft
-        const dy = (target.top ?? 0) - snap.fTop
-        const rx = (target.scaleX || 1) / (snap.fScaleX || 1)
-        const ry = (target.scaleY || 1) / (snap.fScaleY || 1)
+        if (!snap || !target || target !== snap.leader) return
+        const curCenter = target.getCenterPoint()
+        const curAngle = target.angle || 0
+        const dAngle = curAngle - snap.lAngle
+        const rx = (target.scaleX || 1) / (snap.lScaleX || 1)
+        const ry = (target.scaleY || 1) / (snap.lScaleY || 1)
 
-        const { img } = snap
-        img.set({
-          left: snap.iLeft + dx,
-          top: snap.iTop + dy,
-          scaleX: snap.iScaleX * rx,
-          scaleY: snap.iScaleY * ry,
+        const scaledRel = rotateVec(snap.relX * rx, snap.relY * ry, curAngle)
+        const nextPCenter = new Point(curCenter.x + scaledRel.x, curCenter.y + scaledRel.y)
+
+        const { partner } = snap
+        partner.set({
+          scaleX: snap.pScaleX * rx,
+          scaleY: snap.pScaleY * ry,
+          angle: snap.pAngle + dAngle,
         })
+        partner.setPositionByOrigin(nextPCenter, 'center', 'center')
+        partner.setCoords()
+
+        const imgObj = snap.partnerIsImg ? partner : target
         if (snap.slot) {
-          asDory(img).slot = {
+          const scaledSlotRel = rotateVec(snap.slotRelX * rx, snap.slotRelY * ry, curAngle)
+          asDory(imgObj).slot = {
             ...snap.slot,
-            cx: snap.slot.cx + dx,
-            cy: snap.slot.cy + dy,
-            width: snap.slot.width * rx,
-            height: snap.slot.height * ry,
+            cx: curCenter.x + scaledSlotRel.x,
+            cy: curCenter.y + scaledSlotRel.y,
+            width: snap.slot.width * Math.abs(rx),
+            height: snap.slot.height * Math.abs(ry),
+            angle: (snap.slot.angle || 0) + dAngle,
           }
-          applySlotClip(img)
+          applySlotClip(imgObj)
         }
-        img.setCoords()
+
         snap.dirty = true
         canvas.requestRenderAll()
       }
@@ -223,6 +286,9 @@ export function EasyMobileBar() {
           applyLink(opt.target)
         }),
         canvas.on('object:scaling', (opt) => {
+          applyLink(opt.target)
+        }),
+        canvas.on('object:rotating', (opt) => {
           applyLink(opt.target)
         }),
         canvas.on('mouse:up', () => {
@@ -281,57 +347,90 @@ export function EasyMobileBar() {
     const imgObj = objects.find((o) => asDory(o).id === photoModal.imgId)
 
     if (imgObj instanceof FabricImage) {
+      const oldFrame = photoModal.frameId
+        ? objects.find((o) => asDory(o).id === photoModal.frameId) ?? null
+        : null
+
+      const anchor = oldFrame ?? imgObj
+      const center = anchor.getCenterPoint()
+      const angle = anchor.angle || 0
       const curSlot = asDory(imgObj).slot
-      const targetW = curSlot ? curSlot.width : (imgObj.width || 120) * (imgObj.scaleX || 1)
-      const targetH = curSlot ? curSlot.height : (imgObj.height || 120) * (imgObj.scaleY || 1)
-      const cx = curSlot ? curSlot.cx : imgObj.getCenterPoint().x
-      const cy = curSlot ? curSlot.cy : imgObj.getCenterPoint().y
 
       await imgObj.setSrc(photoDataUrl, { crossOrigin: 'anonymous' })
-      imgObj.set({
-        originX: 'center',
-        originY: 'center',
-        left: cx,
-        top: cy,
-        scaleX: targetW / (imgObj.width || 512),
-        scaleY: targetH / (imgObj.height || 512),
-      })
       asDory(imgObj).docSrc = photoDataUrl
-      if (curSlot) {
-        asDory(imgObj).slot = { ...curSlot, src: photoDataUrl }
-        applySlotClip(imgObj)
-      }
-      imgObj.setCoords()
 
       if (selectedFrame) {
-        const oldFrame = photoModal.frameId
-          ? canvas.getObjects().find((o) => asDory(o).id === photoModal.frameId)
-          : null
-        const deco = await FabricImage.fromURL(selectedFrame.src, { crossOrigin: 'anonymous' })
-        const desiredOuter = Math.max(targetW, targetH) / (selectedFrame.innerRatio || 0.68)
-        const scale = desiredOuter / (deco.width || 512)
+        // Normalize IDs so future drag/scale/rotate/dblclick ALWAYS stay linked
+        asDory(imgObj).id = `${photoModal.baseId}_img`
+
+        const outerSize = oldFrame
+          ? Math.max(oldFrame.getScaledWidth(), oldFrame.getScaledHeight(), 180)
+          : Math.max(
+              (curSlot ? curSlot.width : imgObj.getScaledWidth()) / selectedFrame.hole.w,
+              (curSlot ? curSlot.height : imgObj.getScaledHeight()) / selectedFrame.hole.h,
+              220,
+            )
+
+        fitImageIntoFrameHole(imgObj, selectedFrame, center.x, center.y, outerSize, outerSize, angle)
+
+        const pngUrl = await svgToPngDataUrl(selectedFrame.svg, 640, 640)
+        const deco = await FabricImage.fromURL(pngUrl, { crossOrigin: 'anonymous' })
+        const scale = outerSize / (deco.width || 640)
         deco.set({
           originX: 'center',
           originY: 'center',
-          left: cx,
-          top: cy,
           scaleX: scale,
           scaleY: scale,
+          angle,
         })
+        deco.setPositionByOrigin(new Point(center.x, center.y), 'center', 'center')
         asDory(deco).id = `${photoModal.baseId}_frame`
         asDory(deco).name = selectedFrame.name
-        asDory(deco).docSrc = selectedFrame.src
+        asDory(deco).elementId = selectedFrame.id
+        asDory(deco).docSrc = pngUrl
 
-        if (oldFrame) {
-          canvas.remove(oldFrame)
+        if (oldFrame) canvas.remove(oldFrame)
+        const imgIdx = canvas.getObjects().indexOf(imgObj)
+        if (imgIdx >= 0) {
+          canvas.insertAt(imgIdx + 1, deco)
+        } else {
+          canvas.add(deco)
         }
-        canvas.add(deco)
         deco.setCoords()
         canvas.setActiveObject(deco)
+      } else {
+        // Plain circle selected: remove old decorative frame cleanly and keep crisp circular photo
+        const size = curSlot
+          ? Math.max(curSlot.width, curSlot.height)
+          : Math.max(imgObj.getScaledWidth(), imgObj.getScaledHeight(), 180)
+        const plainSlot: SlotSpec = {
+          cx: center.x,
+          cy: center.y,
+          width: size,
+          height: size,
+          angle,
+          mask: 'circle',
+          src: photoDataUrl,
+        }
+        const cover = coverSlotTransform(plainSlot, imgObj.width || 512, imgObj.height || 512)
+        imgObj.set({
+          originX: 'center',
+          originY: 'center',
+          scaleX: cover.scale,
+          scaleY: cover.scale,
+          angle,
+        })
+        imgObj.setPositionByOrigin(new Point(cover.cx, cover.cy), 'center', 'center')
+        asDory(imgObj).slot = plainSlot
+        applySlotClip(imgObj)
+        imgObj.setCoords()
+
+        if (oldFrame) canvas.remove(oldFrame)
+        canvas.setActiveObject(imgObj)
       }
 
       canvas.requestRenderAll()
-      editor.commit(activePageId, { label: 'फोटो व सप्ताह फ्रेम अपडेट केली' })
+      editor.commit(activePageId, { label: 'फोटो व मराठी फ्रेम अपडेट केली' })
     }
     setPhotoModal(null)
   }
@@ -339,36 +438,63 @@ export function EasyMobileBar() {
   const handleScaleSelected = (factor: number) => {
     if (!activePageId) return
     void editor.whenView(activePageId).then((view) => {
-      const target = view.canvas.getActiveObject()
+      const canvas = view.canvas
+      const target = canvas.getActiveObject()
       if (!target) return
+      const center = target.getCenterPoint()
       target.set({
         scaleX: (target.scaleX || 1) * factor,
         scaleY: (target.scaleY || 1) * factor,
       })
+      target.setPositionByOrigin(center, 'center', 'center')
       target.setCoords()
 
       const id = asDory(target).id ?? ''
+      let partner: FabricObject | undefined
+      let imgObj: FabricObject | undefined
+
       if (id.endsWith('_frame') || id.endsWith('_halo')) {
         const base = id.replace(/_(frame|halo)$/, '')
-        const img = view.canvas.getObjects().find((o) => asDory(o).id === `${base}_img`)
-        if (img) {
-          img.set({
-            scaleX: (img.scaleX || 1) * factor,
-            scaleY: (img.scaleY || 1) * factor,
-          })
-          const curSlot = asDory(img).slot
-          if (curSlot) {
-            asDory(img).slot = {
-              ...curSlot,
-              width: curSlot.width * factor,
-              height: curSlot.height * factor,
-            }
-            applySlotClip(img)
+        partner = canvas.getObjects().find((o) => asDory(o).id === `${base}_img`)
+        imgObj = partner
+      } else if (id.endsWith('_img')) {
+        const base = id.slice(0, -4)
+        partner = canvas.getObjects().find((o) => {
+          const oid = asDory(o).id ?? ''
+          return oid === `${base}_frame` || oid === `${base}_halo`
+        })
+        imgObj = target
+      }
+
+      if (partner) {
+        const pCenter = partner.getCenterPoint()
+        const newPCenter = new Point(
+          center.x + (pCenter.x - center.x) * factor,
+          center.y + (pCenter.y - center.y) * factor,
+        )
+        partner.set({
+          scaleX: (partner.scaleX || 1) * factor,
+          scaleY: (partner.scaleY || 1) * factor,
+        })
+        partner.setPositionByOrigin(newPCenter, 'center', 'center')
+        partner.setCoords()
+      }
+
+      if (imgObj) {
+        const curSlot = asDory(imgObj).slot
+        if (curSlot) {
+          asDory(imgObj).slot = {
+            ...curSlot,
+            cx: center.x + (curSlot.cx - center.x) * factor,
+            cy: center.y + (curSlot.cy - center.y) * factor,
+            width: curSlot.width * factor,
+            height: curSlot.height * factor,
           }
-          img.setCoords()
+          applySlotClip(imgObj)
         }
       }
-      view.canvas.requestRenderAll()
+
+      canvas.requestRenderAll()
       editor.commit(activePageId, { label: factor > 1 ? 'आकार मोठा केला' : 'आकार लहान केला' })
     })
   }
@@ -376,13 +502,30 @@ export function EasyMobileBar() {
   const handleDeleteSelected = () => {
     if (!activePageId) return
     void editor.whenView(activePageId).then((view) => {
-      const items = view.canvas.getActiveObjects()
+      const canvas = view.canvas
+      const items = canvas.getActiveObjects()
       if (items.length === 0) return
+      const toRemove = new Set<FabricObject>(items)
       for (const obj of items) {
-        view.canvas.remove(obj)
+        const id = asDory(obj).id ?? ''
+        if (id.endsWith('_frame') || id.endsWith('_halo')) {
+          const base = id.replace(/_(frame|halo)$/, '')
+          const pairedImg = canvas.getObjects().find((o) => asDory(o).id === `${base}_img`)
+          if (pairedImg) toRemove.add(pairedImg)
+        } else if (id.endsWith('_img')) {
+          const base = id.slice(0, -4)
+          const pairedFrame = canvas.getObjects().find((o) => {
+            const oid = asDory(o).id ?? ''
+            return oid === `${base}_frame` || oid === `${base}_halo`
+          })
+          if (pairedFrame) toRemove.add(pairedFrame)
+        }
+      }
+      for (const obj of toRemove) {
+        canvas.remove(obj)
       }
       view.clearSelection()
-      view.canvas.requestRenderAll()
+      canvas.requestRenderAll()
       editor.commit(activePageId, { label: 'काढून टाकले' })
     })
   }
@@ -424,6 +567,7 @@ export function EasyMobileBar() {
 
   return (
     <>
+      {/* Smart Live Marathi Guide Pill (Desktop & Mobile) */}
       {showGuidePill ? (
         <div className={styles.guidePill} role="status" aria-live="polite">
           <span className={styles.guideText}>{liveHint}</span>
@@ -455,6 +599,7 @@ export function EasyMobileBar() {
         </div>
       )}
 
+      {/* Interactive Photo-in-Frame Studio Modal */}
       {photoModal && (
         <MarathiPhotoModal
           initialPhotoSrc={photoModal.initialSrc}
@@ -466,6 +611,7 @@ export function EasyMobileBar() {
         />
       )}
 
+      {/* 4-Step Visual Marathi Quick Guide Modal */}
       {showHelpModal && (
         <div className={styles.helpBackdrop} onClick={() => setShowHelpModal(false)}>
           <div className={styles.helpCard} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
@@ -492,7 +638,7 @@ export function EasyMobileBar() {
                 <span className={styles.helpNum}>२</span>
                 <div>
                   <div className={styles.helpStepTitle}>फोटो बदला, क्रॉप व ड्रॅग करा</div>
-                  <div className={styles.helpStepDesc}>कोणत्याही फोटो किंवा फ्रेमवर <b>२ वेळा टच</b> करा — नवीन फोटो घ्या, बोटाने वर-खाली सरकवा, झूम करा आणि अस्सल सप्ताह फ्रेम निवडा.</div>
+                  <div className={styles.helpStepDesc}>कोणत्याही फोटो किंवा फ्रेमवर <b>२ वेळा टच</b> करा — नवीन फोटो घ्या, बोटाने वर-खाली सरकवा, झूम करा आणि मराठी फ्रेम निवडा.</div>
                 </div>
               </li>
               <li className={styles.helpStep}>
@@ -517,6 +663,7 @@ export function EasyMobileBar() {
         </div>
       )}
 
+      {/* Mobile Floating Selection Controls */}
       {sel.objects.length > 0 && (
         <div className={styles.selBar} role="toolbar" aria-label="आकार बदला">
           {(isImageSelected || isFrameSelected) && (
@@ -544,6 +691,7 @@ export function EasyMobileBar() {
         </div>
       )}
 
+      {/* Easy Mobile Bottom Bar */}
       <nav className={styles.bar} aria-label="सोपे मोबाईल टूल्स">
         <button type="button" className={styles.btn} onClick={handlePhotoAction}>
           <ImageIcon size={20} aria-hidden="true" />

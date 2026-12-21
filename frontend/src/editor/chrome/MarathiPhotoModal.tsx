@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Focus, Sparkles, Upload, X } from 'lucide-react'
-import { SAPTAH_PHOTO_FRAMES, type SaptahPhotoFrame } from '../drawers/saptahFrames'
+import {
+  SAPTAH_PHOTO_FRAMES,
+  type SaptahFrameHole,
+  type SaptahPhotoFrame,
+} from '../drawers/saptahFrames'
 import styles from './MarathiPhotoModal.module.css'
 
 export type MarathiFrameItem = SaptahPhotoFrame
@@ -17,18 +21,65 @@ interface Props {
   onApply: (result: MarathiPhotoModalResult) => void
 }
 
+const DEFAULT_PLAIN_HOLE: SaptahFrameHole = {
+  cx: 0.5,
+  cy: 0.5,
+  w: 0.88,
+  h: 0.88,
+  mask: 'circle',
+}
+
+function traceHoleClip(ctx: CanvasRenderingContext2D, hole: SaptahFrameHole, size: number) {
+  const cx = hole.cx * size
+  const cy = hole.cy * size
+  const w = hole.w * size
+  const h = hole.h * size
+  const x = cx - w / 2
+  const y = cy - h / 2
+
+  ctx.beginPath()
+  if (hole.mask === 'circle') {
+    ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2)
+  } else if (hole.mask === 'rounded') {
+    const r = Math.min(w, h) * (hole.radius ?? 0.08)
+    ctx.roundRect(x, y, w, h, r)
+  } else if (hole.mask === 'octagon') {
+    const k = 0.293
+    ctx.moveTo(x + w * k, y)
+    ctx.lineTo(x + w * (1 - k), y)
+    ctx.lineTo(x + w, y + h * k)
+    ctx.lineTo(x + w, y + h * (1 - k))
+    ctx.lineTo(x + w * (1 - k), y + h)
+    ctx.lineTo(x + w * k, y + h)
+    ctx.lineTo(x, y + h * (1 - k))
+    ctx.lineTo(x, y + h * k)
+    ctx.closePath()
+  } else {
+    // Cusped Maratha temple arch matching ARCH_MASK_PATH
+    ctx.moveTo(x, y + h)
+    ctx.lineTo(x, y + h * 0.36)
+    ctx.bezierCurveTo(x, y + h * 0.18, x + w * 0.14, y + h * 0.14, x + w * 0.24, y + h * 0.1)
+    ctx.bezierCurveTo(x + w * 0.35, y + h * 0.06, x + w * 0.43, y + h * 0.04, x + w * 0.5, y)
+    ctx.bezierCurveTo(x + w * 0.57, y + h * 0.04, x + w * 0.65, y + h * 0.06, x + w * 0.76, y + h * 0.1)
+    ctx.bezierCurveTo(x + w * 0.86, y + h * 0.14, x + w, y + h * 0.18, x + w, y + h * 0.36)
+    ctx.lineTo(x + w, y + h)
+    ctx.closePath()
+  }
+}
+
 /**
  * Interactive Photo-in-Frame Crop / Drag / Zoom Studio Modal
- * Uses the exact same authentic Maharashtra Saptah frames from the native Shapes & Frames panel.
+ * - Preview shows exact hole geometry + frame overlay.
+ * - Export outputs the exact unclipped hole region (no double-clipping or photo shrinkage!).
  */
 export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onClose, onApply }: Props) {
   const frames = SAPTAH_PHOTO_FRAMES
   const [selectedFrameId, setSelectedFrameId] = useState<string | null>(initialFrameId)
   const [photoSrc, setPhotoSrc] = useState<string>(initialPhotoSrc)
-  const [zoom, setZoom] = useState<number>(1.15)
-  const [brightness, setBrightness] = useState<number>(105)
+  const [zoom, setZoom] = useState<number>(1.08)
+  const [brightness, setBrightness] = useState<number>(104)
   const [studioGlow, setStudioGlow] = useState<boolean>(false)
-  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 12 })
+  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const photoImgRef = useRef<HTMLImageElement | null>(null)
@@ -44,6 +95,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
   const [imgTick, setImgTick] = useState(0)
 
   const activeFrame = frames.find((f) => f.id === selectedFrameId) ?? null
+  const activeHole = activeFrame ? activeFrame.hole : DEFAULT_PLAIN_HOLE
 
   useEffect(() => {
     if (!photoSrc) return
@@ -71,68 +123,40 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     img.src = activeFrame.src
   }, [activeFrame])
 
-  const renderToCanvas = (
+  const drawPhotoInBox = (
     ctx: CanvasRenderingContext2D,
-    size: number,
-    includeFrameOverlay: boolean,
+    boxX: number,
+    boxY: number,
+    boxW: number,
+    boxH: number,
+    stageScale: number,
   ) => {
-    ctx.clearRect(0, 0, size, size)
-    const cx = size / 2
-    const cy = size / 2
-    const ratio = includeFrameOverlay && activeFrame ? activeFrame.innerRatio : 0.94
-    const clipR = (size * ratio) / 2
-
-    ctx.save()
-    ctx.beginPath()
-    if (activeFrame?.mask === 'rounded') {
-      const w = size * 0.56
-      const h = size * 0.68
-      const x = (size - w) / 2
-      const y = size * 0.19
-      ctx.roundRect(x, y, w, h, w * 0.16)
-    } else {
-      ctx.arc(cx, cy, clipR, 0, Math.PI * 2)
-    }
-    ctx.closePath()
-    ctx.clip()
+    const cx = boxX + boxW / 2
+    const cy = boxY + boxH / 2
+    const maxR = Math.max(boxW, boxH) / 2
 
     if (studioGlow) {
-      const grad = ctx.createRadialGradient(cx, cy * 0.85, clipR * 0.1, cx, cy, clipR * 1.1)
+      const grad = ctx.createRadialGradient(cx, cy - boxH * 0.08, maxR * 0.1, cx, cy, maxR * 1.15)
       grad.addColorStop(0, '#ffe484')
       grad.addColorStop(0.55, '#d97706')
       grad.addColorStop(1, '#5c0b16')
       ctx.fillStyle = grad
-      ctx.fillRect(0, 0, size, size)
+      ctx.fillRect(boxX, boxY, boxW, boxH)
     } else {
       ctx.fillStyle = '#2b0912'
-      ctx.fillRect(0, 0, size, size)
+      ctx.fillRect(boxX, boxY, boxW, boxH)
     }
 
     const pImg = photoImgRef.current
     if (pImg && pImg.naturalWidth > 0) {
-      const coverScale = Math.max(size / pImg.naturalWidth, size / pImg.naturalHeight) * zoom
+      const coverScale = Math.max(boxW / pImg.naturalWidth, boxH / pImg.naturalHeight) * zoom
       const dw = pImg.naturalWidth * coverScale
       const dh = pImg.naturalHeight * coverScale
-      const scaleFactor = size / 240
-      const dx = cx - dw / 2 + offset.x * scaleFactor
-      const dy = cy - dh / 2 + offset.y * scaleFactor
+      const dx = cx - dw / 2 + offset.x * stageScale
+      const dy = cy - dh / 2 + offset.y * stageScale
       ctx.filter = `brightness(${brightness}%) contrast(${studioGlow ? 108 : 102}%)`
       ctx.drawImage(pImg, dx, dy, dw, dh)
       ctx.filter = 'none'
-    }
-    ctx.restore()
-
-    if (includeFrameOverlay) {
-      const fImg = frameImgRef.current
-      if (fImg && fImg.naturalWidth > 0) {
-        ctx.drawImage(fImg, 0, 0, size, size)
-      } else {
-        ctx.beginPath()
-        ctx.arc(cx, cy, clipR, 0, Math.PI * 2)
-        ctx.lineWidth = Math.max(4, size * 0.025)
-        ctx.strokeStyle = '#d9a434'
-        ctx.stroke()
-      }
     }
   }
 
@@ -141,8 +165,31 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    renderToCanvas(ctx, 480, true)
-  }, [zoom, brightness, studioGlow, offset, activeFrame, imgTick])
+    const size = 480
+    ctx.clearRect(0, 0, size, size)
+
+    const holeW = activeHole.w * size
+    const holeH = activeHole.h * size
+    const holeX = activeHole.cx * size - holeW / 2
+    const holeY = activeHole.cy * size - holeH / 2
+
+    ctx.save()
+    traceHoleClip(ctx, activeHole, size)
+    ctx.clip()
+    drawPhotoInBox(ctx, holeX, holeY, holeW, holeH, size / 240)
+    ctx.restore()
+
+    const fImg = frameImgRef.current
+    if (activeFrame && fImg && fImg.naturalWidth > 0) {
+      ctx.drawImage(fImg, 0, 0, size, size)
+    } else if (!activeFrame) {
+      ctx.beginPath()
+      ctx.ellipse(size / 2, size / 2, holeW / 2, holeH / 2, 0, 0, Math.PI * 2)
+      ctx.lineWidth = 6
+      ctx.strokeStyle = '#d9a434'
+      ctx.stroke()
+    }
+  }, [zoom, brightness, studioGlow, offset, activeFrame, activeHole, imgTick])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -173,25 +220,32 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setPhotoSrc(reader.result)
-        setZoom(1.18)
-        setOffset({ x: 0, y: 16 })
+        setZoom(1.1)
+        setOffset({ x: 0, y: 8 })
       }
     }
     reader.readAsDataURL(file)
   }
 
   const handleAutoFaceCenter = () => {
-    setZoom(1.22)
-    setOffset({ x: 0, y: 18 })
+    setZoom(1.15)
+    setOffset({ x: 0, y: 12 })
   }
 
   const handleApply = () => {
+    // Export ONLY the exact hole region at high resolution (unclipped, so Fabric SlotClip clips cleanly once!)
+    const outW = Math.round(560 * (activeHole.w / Math.max(activeHole.w, activeHole.h)))
+    const outH = Math.round(560 * (activeHole.h / Math.max(activeHole.w, activeHole.h)))
     const outCanvas = document.createElement('canvas')
-    outCanvas.width = 512
-    outCanvas.height = 512
+    outCanvas.width = Math.max(320, outW)
+    outCanvas.height = Math.max(320, outH)
     const ctx = outCanvas.getContext('2d')
     if (!ctx) return
-    renderToCanvas(ctx, 512, false)
+
+    const previewHoleW = activeHole.w * 240
+    const stageScale = outCanvas.width / Math.max(1, previewHoleW)
+    drawPhotoInBox(ctx, 0, 0, outCanvas.width, outCanvas.height, stageScale)
+
     const photoDataUrl = outCanvas.toDataURL('image/png')
     onApply({ photoDataUrl, selectedFrame: activeFrame })
   }
@@ -273,7 +327,7 @@ export function MarathiPhotoModal({ initialPhotoSrc, initialFrameId = null, onCl
           </label>
         </div>
 
-        <p className={styles.sectionTitle}>अस्सल सप्ताह फ्रेम निवडा:</p>
+        <p className={styles.sectionTitle}>अस्सल सप्ताह फ्रेम निवडा ({frames.length}):</p>
         <div className={styles.frameGrid}>
           <button
             type="button"

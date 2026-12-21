@@ -8,7 +8,12 @@ import { t } from '../strings'
 import ed from '../chrome/ed.module.css'
 import { CHART_KINDS, type ChartKind, chartSvg } from './charts'
 import { pageCentre } from './insertAt'
-import { SAPTAH_BADGES, SAPTAH_PHOTO_FRAMES, insertSaptahPhotoFrame } from './saptahFrames'
+import {
+  SAPTAH_BADGES,
+  SAPTAH_PHOTO_FRAMES,
+  insertSaptahBadge,
+  insertSaptahPhotoFrame,
+} from './saptahFrames'
 import styles from './Drawers.module.css'
 
 interface ShapeCard {
@@ -26,7 +31,7 @@ const sv = (children: ReactNode): ReactNode => (
   </svg>
 )
 
-/** Shapes & Frames drawer: authentic Maharashtra Saptah photo frames & ribbons first, then standard shapes. */
+/** Shapes & Frames drawer: 12 authentic Maharashtra Saptah photo frames & 8 ribbons/seals first, then standard shapes. */
 export function ShapesDrawer({ close }: PanelProps) {
   const editor = useEditor()
   const shape = (kind: ShapeKind) => (): void => void editor.insert.shape(kind)
@@ -97,7 +102,7 @@ export function ShapesDrawer({ close }: PanelProps) {
 
   return (
     <>
-      <p className={ed.sectionTitle}>अस्सल सप्ताह फोटो फ्रेम्स</p>
+      <p className={ed.sectionTitle}>अस्सल सप्ताह फोटो फ्रेम्स ({SAPTAH_PHOTO_FRAMES.length})</p>
       <div className={styles.saptahGrid}>
         {SAPTAH_PHOTO_FRAMES.map((fr) => (
           <button
@@ -118,7 +123,7 @@ export function ShapesDrawer({ close }: PanelProps) {
         ))}
       </div>
 
-      <p className={ed.sectionTitle}>सप्ताह सील, रिबन व प्लाक</p>
+      <p className={ed.sectionTitle}>सप्ताह सील, रिबन व तोरण ({SAPTAH_BADGES.length})</p>
       <div className={styles.saptahGrid}>
         {SAPTAH_BADGES.map((badge) => (
           <button
@@ -127,7 +132,7 @@ export function ShapesDrawer({ close }: PanelProps) {
             className={styles.saptahCard}
             data-testid={`saptah-badge-${badge.id}`}
             onClick={() => {
-              void editor.insert.svgElement(badge.svg, badge.id, badge.name)
+              void insertSaptahBadge(editor, badge)
               close()
             }}
           >
