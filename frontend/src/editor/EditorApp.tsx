@@ -26,6 +26,7 @@ import { useClipboardEvents, useKeyboardShortcuts } from './hooks/useKeyboardSho
 import { useLatest } from './hooks/useLatest'
 import { ChromeProvider } from './chrome/ChromeContext'
 import { DrawerHost, SidebarHost } from './chrome/ToolHost'
+import { EasyMobileBar } from './chrome/EasyMobileBar'
 import { ToolRail } from './chrome/ToolRail'
 import { ContextualToolbar } from './toolbar/ContextualToolbar'
 import { TopBar } from './TopBar'
@@ -184,6 +185,7 @@ export const EditorApp = forwardRef<EditorHandle, EditorAppProps>(function Edito
             </div>
           </div>
           <ToolRail edge="bottom" />
+          <EasyMobileBar />
           <DrawerHost />
         </ChromeProvider>
         <DialogHost onTitle={onTitle} />

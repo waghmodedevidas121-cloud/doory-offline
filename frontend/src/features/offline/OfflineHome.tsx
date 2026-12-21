@@ -18,7 +18,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { LazyCreateDesignDialog } from '@/features/create/LazyCreateDesignDialog'
 import { PresetIcon } from '@/features/PresetIcon'
 import { createUrl } from '@/features/presets'
-import { deleteLocalDesign, listLocalDesigns, type LocalDesignSummary } from '@/lib/local'
+import { getOfflineTemplatesBundle } from '@/lib/api/offline'
+import { createLocalDesign, deleteLocalDesign, listLocalDesigns, type LocalDesignSummary } from '@/lib/local'
+import type { DoryDocument } from '@/types/document'
 import { importLocalProject } from '@/lib/local/projectArchive'
 import { REPO_URL } from '@/lib/links'
 import { quickPresets, useSizePresets } from '@/lib/sizePresets'
@@ -95,6 +97,8 @@ export default function OfflineHome() {
   const { effective: theme, toggleTheme } = useTheme()
 
   const [designs, setDesigns] = useState<LocalDesignSummary[]>([])
+  const [marathiTemplates, setMarathiTemplates] = useState<Awaited<ReturnType<typeof getOfflineTemplatesBundle>>['templates']>([])
+  const [openingTpl, setOpeningTpl] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [query, setQuery] = useState('')
   const [pendingDelete, setPendingDelete] = useState<LocalDesignSummary | null>(null)
@@ -122,7 +126,29 @@ export default function OfflineHome() {
 
   useEffect(() => {
     void refreshDesigns()
+    void getOfflineTemplatesBundle()
+      .then((b) => setMarathiTemplates(b.templates))
+      .catch(() => setMarathiTemplates([]))
   }, [refreshDesigns])
+
+  const handleOpenTemplate = async (tpl: (typeof marathiTemplates)[number]) => {
+    setOpeningTpl(tpl.id)
+    try {
+      const created = await createLocalDesign({
+        title: tpl.title,
+        document: tpl.document as unknown as DoryDocument,
+      })
+      navigate(`/local/${created.id}`)
+    } catch (error) {
+      toast({
+        title: 'टेम्प्लेट उघडता आले नाही',
+        description: error instanceof Error ? error.message : 'कृपया पुन्हा प्रयत्न करा.',
+        variant: 'error',
+      })
+    } finally {
+      setOpeningTpl(null)
+    }
+  }
 
   // Silent once-per-session update check when online (never blocks offline usage).
   useEffect(() => {
@@ -233,7 +259,7 @@ export default function OfflineHome() {
       <header className={styles.topbar}>
         <div className={styles.brandGroup}>
           <Logo height={24} />
-          <span className={styles.badge}>Offline</span>
+          <span className={styles.badge}>मराठी एडिशन</span>
           <Button
             variant="ghost"
             size="sm"
@@ -306,6 +332,39 @@ export default function OfflineHome() {
       />
 
       <main id="main" tabIndex={-1} className={styles.main}>
+        <section className={styles.section} aria-labelledby="marathi-templates-heading">
+          <div className={styles.sectionHead}>
+            <h1 id="marathi-templates-heading" className={styles.sectionTitle}>
+              ✦ मराठी टेम्प्लेट्स (Marathi Patrika Gallery)
+              {marathiTemplates.length > 0 ? <span className={styles.count}>{marathiTemplates.length}</span> : null}
+            </h1>
+          </div>
+
+          <ul className={styles.tplGrid}>
+            {marathiTemplates.map((tpl) => (
+              <li key={tpl.id} className={styles.tplCard}>
+                <button
+                  type="button"
+                  className={styles.tplBtn}
+                  disabled={openingTpl === tpl.id}
+                  onClick={() => void handleOpenTemplate(tpl)}
+                >
+                  <div className={styles.tplThumbWrap}>
+                    <img src={tpl.thumbnail} alt={tpl.title} className={styles.tplThumb} loading="lazy" />
+                    <span className={styles.tplBadge}>{tpl.category.name}</span>
+                  </div>
+                  <div className={styles.tplMeta}>
+                    <span className={styles.tplTitle}>{tpl.title}</span>
+                    <span className={styles.tplDims}>
+                      {openingTpl === tpl.id ? 'उघडत आहे…' : `${tpl.width} × ${tpl.height} px • एडिट करा →`}
+                    </span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className={styles.section} aria-labelledby="quick-create-heading">
           <div className={styles.sectionHead}>
             <h1 id="quick-create-heading" className={styles.sectionTitle}>

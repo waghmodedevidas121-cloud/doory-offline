@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Palette } from 'lucide-react'
 import type { ArrowHead } from '@/types/document'
 import { ColorTool } from '../../chrome/ColorTool'
-import { useEditor, useSelection } from '../../context'
+import { useEditor, useEditorState, useSelection } from '../../context'
 import { dashStyleOf } from '../../engine/api/style'
 import { normalizeColor } from '../../engine/colors'
 import { fillCssPreview, gradientCss, readFill, type FillSpec } from '../../engine/objects/fills'
@@ -108,11 +108,21 @@ function ShapeMore({ stroke }: { stroke: boolean }) {
 export function ShapeSection() {
   const editor = useEditor()
   const sel = useSelection()
+  const pageObjects = useEditorState((s) => s.doc.pages.find((p) => p.id === s.activePageId)?.objects ?? [])
   const o = sel.objects[0] ?? {}
+  const curId = typeof o.id === 'string' ? o.id : ''
+  const pairedImg = (curId.endsWith('_frame') || curId.endsWith('_halo'))
+    ? pageObjects.find((obj) => obj.id === `${curId.replace(/_(frame|halo)$/, '')}_img`)
+    : undefined
   const fill = readFill(o.fill, 'transparent')
   const strokeColor = typeof o.stroke === 'string' && Number(o.strokeWidth ?? 0) > 0 ? o.stroke : 'transparent'
   return (
     <>
+      {pairedImg ? (
+        <ToolButton label="फोटो निवडा (Select Image)" testId="ed-select-paired-image" onClick={() => editor.arrange.selectLayer(pairedImg.id, false)}>
+          <span className={ed.textButton}>🖼️ फोटो निवडा</span>
+        </ToolButton>
+      ) : null}
       <Placeholder on={false} />
       <ColorTool label={t.toolbar.fill} value={fill} allowNone allowGradient testId="ed-fill" onChange={(f, key) => editor.style.setFill(f, key)} />
       <ColorTool

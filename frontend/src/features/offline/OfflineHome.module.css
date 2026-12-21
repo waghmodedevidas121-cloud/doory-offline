@@ -680,3 +680,75 @@
   border-color: #f4f4f5;
   color: #f4f4f5;
 }
+
+/* Marathi Templates Gallery on Home */
+.tplGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tplCard {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.22));
+  background: var(--surface-elevated, var(--surface, #fff));
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.tplCard:hover {
+  transform: translateY(-3px);
+  border-color: #d9a434;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+}
+.tplBtn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+}
+.tplThumbWrap {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: #2b0910;
+  overflow: hidden;
+}
+.tplThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tplBadge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(82, 6, 14, 0.9);
+  color: #ffe484;
+  border: 1px solid rgba(255, 228, 132, 0.6);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.tplMeta {
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tplTitle {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.tplDims {
+  font-size: 12px;
+  opacity: 0.72;
+}

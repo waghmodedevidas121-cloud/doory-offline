@@ -1,6 +1,6 @@
 import { Crop, Frame, Replace } from 'lucide-react'
 import { I } from '../../chrome/icons'
-import { useEditor, useSelection } from '../../context'
+import { useEditor, useEditorState, useSelection } from '../../context'
 import { isBackgroundRemovalAvailable } from '../../engine/bgRemoval'
 import { isUpscaleSupported } from '../../engine/upscale/support'
 import { useBackgroundRemovalOptions } from '../../hooks/useBackgroundRemovalOptions'
@@ -96,12 +96,22 @@ export function AdjustPanel() {
 export function ImageSection() {
   const editor = useEditor()
   const sel = useSelection()
+  const pageObjects = useEditorState((s) => s.doc.pages.find((p) => p.id === s.activePageId)?.objects ?? [])
+  const currentId = typeof sel.objects[0]?.id === 'string' ? sel.objects[0].id : ''
+  const pairedFrame = currentId.endsWith('_img')
+    ? pageObjects.find((o) => o.id === `${currentId.slice(0, -4)}_frame` || o.id === `${currentId.slice(0, -4)}_halo`)
+    : undefined
   const fillsPlaceholder = sel.objects[0]?.slot !== undefined
   // The in-browser model, or a server option for this user (the list arrives a moment later).
   const removal = useBackgroundRemovalOptions()
   const canRemoveBackground = isBackgroundRemovalAvailable() || removal?.options.some((option) => option.kind === 'server') === true
   return (
     <>
+      {pairedFrame ? (
+        <ToolButton label="फ्रेम निवडा (Select Frame)" testId="ed-select-frame" onClick={() => editor.arrange.selectLayer(pairedFrame.id, false)}>
+          <span className={ed.textButton}>⬜ फ्रेम निवडा</span>
+        </ToolButton>
+      ) : null}
       {fillsPlaceholder ? (
         <ToolButton label={t.ctx.resetPlaceholder} testId="ed-reset-placeholder" onClick={() => editor.style.resetToPlaceholder()}>
           <span className={ed.textButton}>{t.ctx.resetPlaceholder}</span>

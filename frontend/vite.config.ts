@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 const API_TARGET = process.env.VITE_API_PROXY ?? 'http://localhost:8000'
 
 export default defineConfig({
+  base: './',
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // Loaded with import() when a video is made: listed so the dev server bundles them at start instead of discovering them
