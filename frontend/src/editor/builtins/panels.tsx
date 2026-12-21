@@ -1,5 +1,6 @@
-import { Clapperboard, Images, LayoutTemplate, Layers, Music, PaintBucket, Palette, Shapes, Sparkles, Sticker, Type } from 'lucide-react'
+import { Clapperboard, Images, LayoutTemplate, Layers, Music, PaintBucket, Palette, Shapes, Sparkles, Sticker, Type, Wand2 } from 'lucide-react'
 import { ImageDrawer } from '../drawers/ImageDrawer'
+import { SaptahSmartDrawer } from '../drawers/SaptahSmartDrawer'
 import { ShapesDrawer } from '../drawers/ShapesDrawer'
 import { TextDrawer } from '../drawers/TextDrawer'
 import { BackgroundPanel } from '../panels/BackgroundPanel'
@@ -24,13 +25,14 @@ const CommentsPanel = loadable(() => import('../panels/CommentsPanel').then((m) 
 const icon = (Glyph: typeof Type) => <Glyph size={20} strokeWidth={1.8} aria-hidden="true" />
 
 /**
- * The tools of the rail, most used first: Templates, Text, Shapes, Stickers and Images, then the rest. Every tool docks beside the rail
+ * The tools of the rail, most used first: Templates, Smart Saptah, Text, Shapes, Stickers and Images, then the rest. Every tool docks beside the rail
  * on desktop (a bottom sheet on small screens); Text, Images, Shapes and Background are `drawer` tools, whose content scrolls as one column
  * and stays open while things are added from it. Comments is an icon at the right end of the top bar.
  */
 export function registerBuiltinPanels(): void {
   const editable = ({ state }: { state: { readOnly: boolean } }): boolean => !state.readOnly
   registerPanel({ id: 'templates', label: t.rail.templates, icon: icon(LayoutTemplate), order: 5, placement: 'sidebar', component: TemplatesPanel, preload: TemplatesPanel.preload, requires: editable })
+  registerPanel({ id: 'saptah', label: 'स्मार्ट सप्ताह', title: 'स्मार्ट सप्ताह टूल्स', icon: icon(Wand2), order: 8, placement: 'drawer', component: SaptahSmartDrawer, requires: editable })
   registerPanel({ id: 'text', label: t.rail.text, icon: icon(Type), order: 10, placement: 'drawer', component: TextDrawer, requires: editable, shortcut: 'T' })
   registerPanel({ id: 'shapes', label: t.rail.shapes, icon: icon(Shapes), order: 20, placement: 'drawer', component: ShapesDrawer, requires: editable })
   registerPanel({ id: 'elements', label: t.rail.elements, title: t.stickers.title, icon: icon(Sticker), order: 30, placement: 'sidebar', component: StickerPanel, requires: editable })
