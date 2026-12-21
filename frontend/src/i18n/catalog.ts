@@ -1,4 +1,5 @@
 import { getLocale, setLocale, type Locale } from './locale'
+import { MARATHI_APP_STRINGS, MARATHI_STRINGS } from './marathi'
 
 const catalogs: Record<'zh-CN' | 'zh-TW', Record<string, string>> = { 'zh-CN': {}, 'zh-TW': {} }
 const functions: Record<'zh-CN' | 'zh-TW', Record<string, (...args: never[]) => string>> = { 'zh-CN': {}, 'zh-TW': {} }
@@ -33,7 +34,9 @@ export function localized<T extends object>(english: T, prefix = ''): T {
       if (typeof key !== 'string') return value
       const path = prefix ? `${prefix}.${key}` : key
       const locale = getLocale()
-      if (typeof value === 'string') return locale === 'en' ? value : (catalogs[locale][path] ?? value)
+      if (typeof value === 'string') {
+        return locale === 'en' ? (MARATHI_STRINGS[path] ?? value) : (catalogs[locale][path] ?? value)
+      }
       if (typeof value === 'function') return locale === 'en' ? value : (functions[locale][path] ?? value)
       if (value && typeof value === 'object') return localized(value, path)
       return value
@@ -44,5 +47,7 @@ export function localized<T extends object>(english: T, prefix = ''): T {
 /** Plain-language messages outside the editor use the same catalog. */
 export function msg(english: string): string {
   const locale = getLocale()
-  return locale === 'en' ? english : (catalogs[locale][`app.${english}`] ?? english)
+  return locale === 'en'
+    ? (MARATHI_APP_STRINGS[english] ?? english)
+    : (catalogs[locale][`app.${english}`] ?? english)
 }

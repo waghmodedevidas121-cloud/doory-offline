@@ -1,6 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { FabricObject } from 'fabric'
-import { Check, Download, Image as ImageIcon, Layers, Minus, Plus, RefreshCw, Type } from 'lucide-react'
+import {
+  Check,
+  Download,
+  HelpCircle,
+  Image as ImageIcon,
+  Minus,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Type,
+  Undo2,
+  X,
+} from 'lucide-react'
 import type { SlotSpec } from '@/types/document'
 import { useEditor, useEditorState, useSelection } from '../context'
 import { asDory } from '../engine/objects/dory'
@@ -24,10 +36,10 @@ interface LinkedSnapshot {
 }
 
 /**
- * Easy Mobile Marathi Bar (< 768px UI) + Smart Linked Frame <-> Image Sync (Desktop & Mobile).
- * - Moving/scaling a *_frame or *_halo automatically moves/scales its paired *_img + circular clipPath.
- * - Selecting *_img directly still allows independent pan/zoom/replace inside the frame.
- * - Locks mobile canvas touch-scrolling & pinch-zoom while an object is selected so scaling stays steady.
+ * Daily-Use Easy Marathi Assistant + Mobile Bar + Smart Linked Frame <-> Image Sync.
+ * - Live context-aware Marathi hint pill & 4-step Quick Guide modal for non-technical users.
+ * - Moving/scaling a *_frame or *_halo moves/scales its paired *_img + circular clipPath together.
+ * - Mobile touch-scroll & pinch-zoom lock while an object is selected, plus 1-tap Undo & Resize.
  */
 export function EasyMobileBar() {
   const editor = useEditor()
@@ -36,9 +48,13 @@ export function EasyMobileBar() {
   const activePageId = useEditorState((s) => s.activePageId)
   const pageObjects = useEditorState((s) => s.doc.pages.find((p) => p.id === s.activePageId)?.objects ?? [])
 
+  const [showGuidePill, setShowGuidePill] = useState(true)
+  const [showHelpModal, setShowHelpModal] = useState(false)
+
   const selectedObj = sel.objects[0]
   const selectedId = typeof selectedObj?.id === 'string' ? selectedObj.id : ''
   const isImageSelected = sel.kinds.length === 1 && sel.kinds[0] === 'image'
+  const isTextSelected = sel.kinds.length === 1 && sel.kinds[0] === 'text'
 
   useEffect(() => {
     if (!activePageId) return
@@ -60,7 +76,6 @@ export function EasyMobileBar() {
       }
       syncTouchLock()
 
-      // Prevent 2-finger workspace pinch-zoom while an object is actively selected on touch devices.
       const upperEl = canvas.upperCanvasEl
       const activePointers = new Set<number>()
       const onPointerDown = (e: PointerEvent) => {
@@ -187,14 +202,26 @@ export function EasyMobileBar() {
     return null
   })()
 
+  // Context-aware Marathi guidance text for non-technical users
+  const liveHint = (() => {
+    if (sel.objects.length === 0) return '👆 बदलायच्या फोटो किंवा नावावर टच करा'
+    if (isTextSelected) return '✏️ नाव बदलण्यासाठी मजकुरावर २ वेळा टच करा'
+    if (selectedId.endsWith('_img')) return '📷 "फोटो बदला" दाबा किंवा फोटो बोटाने सरकवा'
+    if (selectedId.endsWith('_frame') || selectedId.endsWith('_halo')) {
+      return '⬜ फ्रेम व फोटो सोबत हलतील — लहान/मोठे करा'
+    }
+    return '✋ बोटाने सरकवा किंवा लहान/मोठे करा'
+  })()
+
   const handleScaleSelected = (factor: number) => {
     if (!activePageId) return
     void editor.whenView(activePageId).then((view) => {
       const target = view.canvas.getActiveObject()
       if (!target) return
-      const nextScaleX = (target.scaleX || 1) * factor
-      const nextScaleY = (target.scaleY || 1) * factor
-      target.set({ scaleX: nextScaleX, scaleY: nextScaleY })
+      target.set({
+        scaleX: (target.scaleX || 1) * factor,
+        scaleY: (target.scaleY || 1) * factor,
+      })
       target.setCoords()
 
       const id = asDory(target).id ?? ''
@@ -223,11 +250,29 @@ export function EasyMobileBar() {
     })
   }
 
+  const handleDeleteSelected = () => {
+    if (!activePageId) return
+    void editor.whenView(activePageId).then((view) => {
+      const items = view.canvas.getActiveObjects()
+      if (items.length === 0) return
+      for (const obj of items) {
+        view.canvas.remove(obj)
+      }
+      view.clearSelection()
+      view.canvas.requestRenderAll()
+      editor.commit(activePageId, { label: 'काढून टाकले' })
+    })
+  }
+
   const handleDoneSelection = () => {
     if (!activePageId) return
     void editor.whenView(activePageId).then((view) => {
       view.clearSelection()
     })
+  }
+
+  const handleUndoAction = () => {
+    void editor.undo()
   }
 
   const handlePhotoAction = () => {
@@ -252,16 +297,89 @@ export function EasyMobileBar() {
     toggle('text')
   }
 
-  const handleLayersAction = () => {
-    toggle('layers')
-  }
-
   const handleDownloadAction = () => {
     editor.openDialog('download')
   }
 
   return (
     <>
+      {/* Smart Live Marathi Hint Pill (Desktop & Mobile) */}
+      {showGuidePill ? (
+        <div className={styles.guidePill} role="status" aria-live="polite">
+          <span className={styles.guideText}>{liveHint}</span>
+          <button type="button" className={styles.guideHelpBtn} onClick={() => setShowHelpModal(true)}>
+            <HelpCircle size={13} aria-hidden="true" />
+            <span>मदत</span>
+          </button>
+          <button
+            type="button"
+            className={styles.guideCloseBtn}
+            aria-label="सूचना बंद करा"
+            onClick={() => setShowGuidePill(false)}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <button type="button" className={styles.helpFab} onClick={() => setShowHelpModal(true)}>
+          <HelpCircle size={15} aria-hidden="true" />
+          <span>सोपी मदत</span>
+        </button>
+      )}
+
+      {/* 4-Step Visual Marathi Quick Guide Modal */}
+      {showHelpModal && (
+        <div className={styles.helpBackdrop} onClick={() => setShowHelpModal(false)}>
+          <div className={styles.helpCard} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className={styles.helpHeader}>
+              <h2 className={styles.helpTitle}>पोस्टर बनवण्याची सोपी पद्धत</h2>
+              <button
+                type="button"
+                className={styles.guideCloseBtn}
+                aria-label="बंद करा"
+                onClick={() => setShowHelpModal(false)}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <ol className={styles.helpSteps}>
+              <li className={styles.helpStep}>
+                <span className={styles.helpNum}>१</span>
+                <div>
+                  <div className={styles.helpStepTitle}>नाव किंवा तारीख बदला</div>
+                  <div className={styles.helpStepDesc}>कोणत्याही नावावर २ वेळा टच करा आणि नवीन नाव टाईप करा.</div>
+                </div>
+              </li>
+              <li className={styles.helpStep}>
+                <span className={styles.helpNum}>२</span>
+                <div>
+                  <div className={styles.helpStepTitle}>फोटो बदला</div>
+                  <div className={styles.helpStepDesc}>फोटोवर टच करा → <b>“फोटो बदला”</b> दाबा → गॅलरीतून नवीन फोटो निवडा.</div>
+                </div>
+              </li>
+              <li className={styles.helpStep}>
+                <span className={styles.helpNum}>३</span>
+                <div>
+                  <div className={styles.helpStepTitle}>लहान-मोठे करा किंवा हलवा</div>
+                  <div className={styles.helpStepDesc}>फ्रेम हलवल्यावर फोटोसोबतच हलते. काही चूक झाली तर <b>“मागे जा”</b> दाबा.</div>
+                </div>
+              </li>
+              <li className={styles.helpStep}>
+                <span className={styles.helpNum}>४</span>
+                <div>
+                  <div className={styles.helpStepTitle}>सेव्ह व WhatsApp वर पाठवा</div>
+                  <div className={styles.helpStepDesc}><b>“सेव्ह / PDF”</b> दाबा → WhatsApp साठी <b>PNG</b> किंवा प्रिंटसाठी <b>PDF</b> निवडा.</div>
+                </div>
+              </li>
+            </ol>
+            <button type="button" className={styles.helpDoneBtn} onClick={() => setShowHelpModal(false)}>
+              समजले, सुरू करा ✓
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Floating Selection Controls */}
       {sel.objects.length > 0 && (
         <div className={styles.selBar} role="toolbar" aria-label="आकार बदला">
           <button type="button" className={styles.selBtn} onClick={() => handleScaleSelected(0.9)}>
@@ -272,6 +390,10 @@ export function EasyMobileBar() {
             <Plus size={14} aria-hidden="true" />
             <span>मोठे</span>
           </button>
+          <button type="button" className={`${styles.selBtn} ${styles.selDanger}`} onClick={handleDeleteSelected}>
+            <Trash2 size={14} aria-hidden="true" />
+            <span>काढा</span>
+          </button>
           <button type="button" className={`${styles.selBtn} ${styles.selDone}`} onClick={handleDoneSelection}>
             <Check size={14} aria-hidden="true" />
             <span>झाले</span>
@@ -279,6 +401,7 @@ export function EasyMobileBar() {
         </div>
       )}
 
+      {/* Easy Mobile Bottom Bar */}
       <nav className={styles.bar} aria-label="सोपे मोबाईल टूल्स">
         <button type="button" className={styles.btn} onClick={handlePhotoAction}>
           <ImageIcon size={20} aria-hidden="true" />
@@ -305,9 +428,9 @@ export function EasyMobileBar() {
           <span>मजकूर</span>
         </button>
 
-        <button type="button" className={styles.btn} onClick={handleLayersAction}>
-          <Layers size={20} aria-hidden="true" />
-          <span>लेयर्स</span>
+        <button type="button" className={styles.btn} onClick={handleUndoAction}>
+          <Undo2 size={20} aria-hidden="true" />
+          <span>मागे जा</span>
         </button>
 
         <button type="button" className={`${styles.btn} ${styles.primary}`} onClick={handleDownloadAction}>
