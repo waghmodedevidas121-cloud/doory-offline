@@ -1,3 +1,4 @@
+import { SWARKOMAL_CATEGORY, SWARKOMAL_TEMPLATE } from './swarkomalTemplate'
 import type {
   AppConfig,
   ElementItem,
@@ -185,9 +186,17 @@ export function getOfflineTemplatesBundle(): Promise<OfflineTemplatesBundle> {
     }
     const resolveAsset = (val: string): string =>
       val.startsWith('@asset:') ? (assetsMap[val.slice(7)] ?? val) : resolveBaseUrl(val)
+    const categories = bundle.categories.some((c) => c.id === SWARKOMAL_CATEGORY.id)
+      ? bundle.categories
+      : [...bundle.categories, SWARKOMAL_CATEGORY]
+    const mergedTemplates = [
+      SWARKOMAL_TEMPLATE,
+      ...bundle.templates.filter((t) => t.id !== SWARKOMAL_TEMPLATE.id),
+    ]
     return {
       ...bundle,
-      templates: bundle.templates.map((tpl) => {
+      categories,
+      templates: mergedTemplates.map((tpl) => {
         const royalBg = ROYAL_BG_GRADIENTS[tpl.id]
         return {
           ...tpl,
@@ -234,6 +243,10 @@ export function getOfflineTemplatesBundle(): Promise<OfflineTemplatesBundle> {
 /** Bundled variable fonts (loaded via @fontsource-variable in main.tsx) plus universally available system fonts. */
 const OFFLINE_FONTS: FontFamily[] = [
   // Verified Marathi Devanagari Fonts (saptah-corosel + Google Fonts)
+  { id: 'font-amita', family: 'Amita', category: 'handwriting', scripts: ['devanagari', 'latin'], is_variable: false, is_user_font: false, variants: [], popularity: 1 },
+  { id: 'font-eczar', family: 'Eczar', category: 'serif', scripts: ['devanagari', 'latin'], is_variable: false, is_user_font: false, variants: [], popularity: 2 },
+  { id: 'font-cinzel-decorative', family: 'Cinzel Decorative', category: 'display', scripts: ['latin'], is_variable: false, is_user_font: false, variants: [], popularity: 2 },
+  { id: 'font-playfair-display', family: 'Playfair Display', category: 'serif', scripts: ['latin'], is_variable: false, is_user_font: false, variants: [], popularity: 3 },
   { id: 'font-yatra-one', family: 'Yatra One', category: 'display', scripts: ['devanagari', 'latin'], is_variable: false, is_user_font: false, variants: [], popularity: 1 },
   { id: 'font-rozha-one', family: 'Rozha One', category: 'serif', scripts: ['devanagari', 'latin'], is_variable: false, is_user_font: false, variants: [], popularity: 2 },
   { id: 'font-tillana', family: 'Tillana', category: 'handwriting', scripts: ['devanagari', 'latin'], is_variable: false, is_user_font: false, variants: [], popularity: 3 },
